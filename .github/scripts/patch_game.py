@@ -225,6 +225,7 @@ def main() -> None:
       ].join("");
       const onlineStyleEl = document.createElement("style");
       onlineStyleEl.textContent = [
+        "[hidden]{display:none !important}",
         ".online-panel{width:min(100%,540px);margin:12px auto 15px;padding:14px;border:1px solid rgba(148,163,184,.22);border-radius:14px;background:rgba(15,23,42,.42);text-align:left}",
         ".online-panel-heading{color:#f8fafc;font-size:11px;font-weight:950;letter-spacing:.16em;text-align:center}",
         ".online-panel-copy{margin:7px 0 10px;color:#cbd5e1;font-size:11px;line-height:1.4;text-align:center}",
@@ -234,7 +235,7 @@ def main() -> None:
         ".online-room-code-input{grid-column:1/-1;min-width:0;width:100%;padding:10px;border:1px solid rgba(148,163,184,.3);border-radius:8px;background:rgba(2,6,23,.7);color:#f8fafc;font:700 12px ui-monospace,monospace;letter-spacing:.11em;text-align:center;text-transform:uppercase}",
         ".online-room-code-row{display:flex;align-items:center;justify-content:center;gap:9px;margin-top:10px;color:#cbd5e1;font-size:9px;font-weight:800;letter-spacing:.1em}",
         ".online-room-code-row strong{color:#fff;font:900 13px ui-monospace,monospace;letter-spacing:.16em}",
-        ".online-room-code-row button{padding:6px 9px;border:1px solid rgba(255,255,255,.2);border-radius:7px;background:rgba(255,255,255,.07);color:#fff;font:900 9px inherit;cursor:pointer}",
+        ".online-room-code-row button{padding:6px 9px;border:1px solid rgba(255,255,255,.2);border-radius:7px;background:rgba(255,255,255,.07);color:#fff;font:900 9px sans-serif;cursor:pointer}",
         ".online-room-status{margin-top:9px;color:#93c5fd;font-size:10px;line-height:1.4;text-align:center;min-height:14px}",
         ".online-start-button,.online-leave-button{display:block;width:100%;margin-top:9px}",
         ".online-start-button{background:linear-gradient(135deg,#166534,#16a34a)}",
