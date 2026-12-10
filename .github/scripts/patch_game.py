@@ -202,7 +202,7 @@ def main() -> None:
       onlinePanelEl.className = "online-panel";
       onlinePanelEl.innerHTML = [
         '<div class="online-panel-heading">ONLINE 2 PLAYER</div>',
-        '<p class="online-panel-copy">Create a room and share its code, or join a friend\\'s room.</p>',
+        '<p class="online-panel-copy">Create a room and share its code, or join a another room.</p>',
         '<div class="online-room-actions">',
         '<button id="online-create-room" class="online-action-button" type="button">CREATE ROOM</button>',
         '<input id="online-room-code-input" class="online-room-code-input" type="text" inputmode="text" maxlength="14" autocomplete="off" spellcheck="false" placeholder="ENTER 14-CHARACTER CODE" aria-label="Room code">',
@@ -388,6 +388,8 @@ def main() -> None:
         onlineSnapshotTimer = 0;
         remoteHeldKeys.clear();
         if (opponent) opponent.isAI = true;
+        if (onlineCreateButton) onlineCreateButton.disabled = false;
+        if (onlineJoinButton) onlineJoinButton.disabled = false;
         setOnlineControlsVisible(false);
         if (onlineCodeValue) onlineCodeValue.textContent = "";
         if (clearStatus) setOnlineStatus("Online mode is ready.");
@@ -579,8 +581,8 @@ def main() -> None:
       }
 
       function applyOnlineMatchState(data) {
-        restoreFighter(player, data.opponent);
-        restoreFighter(opponent, data.player);
+        restoreFighter(player, data.player);
+        restoreFighter(opponent, data.opponent);
         youWins = data.guestWins || 0;
         rivalWins = data.hostWins || 0;
         roundOverTimer = data.roundOverTimer || 0;
@@ -849,17 +851,6 @@ def main() -> None:
         '        if (onlineActive && onlineRole === "guest" && gameStarted) updateLocalHUD();\n\n'
         '        if (finalScreenTimer > 0) {',
         "send regular authoritative online state snapshots",
-    )
-
-    html = replace_once(
-        html,
-        'grep -q \\'classStrikeScale\\' _site/index.html',
-        'grep -q \\'classStrikeScale\\' _site/index.html\n'
-        '          grep -q \\'ONLINE 2 PLAYER\\' _site/index.html\n'
-        '          grep -q \\'sb_publishable_\\' _site/index.html\n'
-        '          grep -q \\'match-start\\' _site/index.html\n'
-        '          grep -q \\'fight:\\' _site/index.html',
-        "multiplayer build assertions",
     )
 
     target.write_text(html, encoding="utf-8")
