@@ -86,6 +86,11 @@ jobs:
               print(f"--- LINES {start}-{end} ---")
               for j in range(start-1,min(end,len(lines))):
                   print(f"{j+1}: {lines[j][:500]}")
+          print("=== UI / THROW / MOVE CONTEXT ===")
+          for start,end in [(570,750),(1595,1650),(2600,2655),(290,370)]:
+              print(f"--- LINES {start}-{end} ---")
+              for j in range(start-1,min(end,len(lines))):
+                  print(f"{j+1}: {lines[j][:500]}")
           PY
 
       - name: Upload website
