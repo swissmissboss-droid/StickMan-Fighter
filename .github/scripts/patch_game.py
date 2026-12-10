@@ -285,6 +285,7 @@ def main() -> None:
       let onlineHostFighterClass = "balanced";
       let onlineGuestFighterClass = "balanced";
       let onlineSnapshotTimer = 0;
+      let onlineRenderTargets = null;
       const remoteHeldKeys = new Set();
       const ONLINE_CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
       const ONLINE_CONTROL_CODES = new Set([
@@ -590,8 +591,22 @@ def main() -> None:
       }
 
       function applyOnlineMatchState(data) {
+        const previousPositions = {
+          player: { x: player.x, y: player.y },
+          opponent: { x: opponent.x, y: opponent.y }
+        };
         restoreFighter(player, data.player);
         restoreFighter(opponent, data.opponent);
+        if (onlineRole === "guest") {
+          onlineRenderTargets = {
+            player: { x: player.x, y: player.y },
+            opponent: { x: opponent.x, y: opponent.y }
+          };
+          player.x = previousPositions.player.x;
+          player.y = previousPositions.player.y;
+          opponent.x = previousPositions.opponent.x;
+          opponent.y = previousPositions.opponent.y;
+        }
         youWins = data.guestWins || 0;
         rivalWins = data.hostWins || 0;
         roundOverTimer = data.roundOverTimer || 0;
@@ -841,7 +856,16 @@ def main() -> None:
         '          }\n'
         '          }\n'
         '        }\n'
-        '        if (onlineActive && onlineRole === "guest" && gameStarted) updateLocalHUD();\n\n'
+        '        if (onlineActive && onlineRole === "guest" && gameStarted) {\n'
+        '          if (onlineRenderTargets) {\n'
+        '            const blend = Math.min(1, dt * 14);\n'
+        '            player.x += (onlineRenderTargets.player.x - player.x) * blend;\n'
+        '            player.y += (onlineRenderTargets.player.y - player.y) * blend;\n'
+        '            opponent.x += (onlineRenderTargets.opponent.x - opponent.x) * blend;\n'
+        '            opponent.y += (onlineRenderTargets.opponent.y - opponent.y) * blend;\n'
+        '          }\n'
+        '          updateLocalHUD();\n'
+        '        }\n\n'
         '        if (finalScreenTimer > 0) {',
         "send regular authoritative online state snapshots",
     )
