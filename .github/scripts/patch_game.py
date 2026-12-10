@@ -133,7 +133,7 @@ def main() -> None:
         ".fighter-class-desc{display:block;min-height:29px;color:#cbd5e1;font-size:10px;line-height:1.35}",
         ".fighter-class-trade{display:block;margin-top:6px;color:#fca5a5;font-size:9px;font-weight:850;letter-spacing:.04em}",
         "@media(max-width:640px){.fighter-class-picker{margin:14px auto 12px}.fighter-class-grid{grid-template-columns:1fr;gap:6px}.fighter-class-choice{display:grid;grid-template-columns:92px 1fr;column-gap:8px;align-items:center;padding:9px 10px}.fighter-class-name{grid-row:span 2;margin:0}.fighter-class-desc{min-height:0}.fighter-class-trade{margin-top:2px}}"
-      ].join("\n");
+      ].join("\\n");
       document.head.appendChild(classPickerStyle);
 
       const classPickerEl = document.createElement("section");
