@@ -133,7 +133,7 @@ def main() -> None:
         ".fighter-class-desc{display:block;min-height:29px;color:#cbd5e1;font-size:10px;line-height:1.35}",
         ".fighter-class-trade{display:block;margin-top:6px;color:#fca5a5;font-size:9px;font-weight:850;letter-spacing:.04em}",
         "@media(max-width:640px){.fighter-class-picker{margin:14px auto 12px}.fighter-class-grid{grid-template-columns:1fr;gap:6px}.fighter-class-choice{display:grid;grid-template-columns:92px 1fr;column-gap:8px;align-items:center;padding:9px 10px}.fighter-class-name{grid-row:span 2;margin:0}.fighter-class-desc{min-height:0}.fighter-class-trade{margin-top:2px}}"
-      ].join("\\n");
+      ].join("\n");
       document.head.appendChild(classPickerStyle);
 
       const classPickerEl = document.createElement("section");
@@ -202,7 +202,7 @@ def main() -> None:
       onlinePanelEl.className = "online-panel";
       onlinePanelEl.innerHTML = [
         '<div class="online-panel-heading">ONLINE 2 PLAYER</div>',
-        '<p class="online-panel-copy">Create a room and share its code, or join a another room.</p>',
+        '<p class="online-panel-copy">Create a room and share its code, or join a room with a code.</p>',
         '<div class="online-room-actions">',
         '<button id="online-create-room" class="online-action-button" type="button">CREATE ROOM</button>',
         '<input id="online-room-code-input" class="online-room-code-input" type="text" inputmode="text" maxlength="14" autocomplete="off" spellcheck="false" placeholder="ENTER 14-CHARACTER CODE" aria-label="Room code">',
@@ -234,7 +234,7 @@ def main() -> None:
         ".online-room-note{margin-top:8px;color:#94a3b8;font-size:9px;line-height:1.4;text-align:center}",
         ".online-panel button:disabled{opacity:.45;cursor:not-allowed}",
         "@media(max-width:640px){.online-panel{margin:10px auto;padding:11px}.online-room-actions{grid-template-columns:1fr 1fr}.online-room-code-input{grid-column:1/-1}}"
-      ].join("\\n");
+      ].join("\n");
       document.head.appendChild(onlineStyleEl);
       if (homePanelEl && playButtonEl) homePanelEl.insertBefore(onlinePanelEl, playButtonEl);
       const onlineCreateButton = onlinePanelEl.querySelector("#online-create-room");
@@ -249,8 +249,8 @@ def main() -> None:
 """
     html = replace_once(
         html,
-        '      refreshClassPicker();\n',
-        '      refreshClassPicker();\n' + online_panel_code,
+        '      if (homePanelEl && playButtonEl) {\n        homePanelEl.insertBefore(classPickerEl, playButtonEl);\n      }\n      refreshClassPicker();\n',
+        '      if (homePanelEl && playButtonEl) {\n        homePanelEl.insertBefore(classPickerEl, playButtonEl);\n      }\n      refreshClassPicker();\n' + online_panel_code,
         "online multiplayer room panel",
     )
 
