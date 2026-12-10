@@ -177,10 +177,18 @@ def main() -> None:
         html,
         '        resetSparringRound();\n        gameStarted = true;',
         '        resetSparringRound();\n'
-        '        player.fighterClass = selectedFighterClass;\n'
-        '        opponent.fighterClass = "balanced";\n'
+        '        if (onlineActive) {\n'
+        '          player.isAI = false;\n'
+        '          opponent.isAI = false;\n'
+        '          player.fighterClass = onlineHostFighterClass;\n'
+        '          opponent.fighterClass = onlineGuestFighterClass;\n'
+        '        } else {\n'
+        '          opponent.isAI = true;\n'
+        '          player.fighterClass = selectedFighterClass;\n'
+        '          opponent.fighterClass = "balanced";\n'
+        '        }\n'
         '        gameStarted = true;',
-        "apply selected class",
+        "apply local and online fighter roles",
     )
 
     backtick = chr(96)
@@ -714,23 +722,7 @@ def main() -> None:
         "prevent unintended start while in room",
     )
 
-    html = replace_once(
-        html,
-        '        resetSparringRound();\n        gameStarted = true;',
-        '        resetSparringRound();\n'
-        '        if (onlineActive) {\n'
-        '          player.isAI = false;\n'
-        '          opponent.isAI = false;\n'
-        '          player.fighterClass = onlineHostFighterClass;\n'
-        '          opponent.fighterClass = onlineGuestFighterClass;\n'
-        '        } else {\n'
-        '          opponent.isAI = true;\n'
-        '          player.fighterClass = selectedFighterClass;\n'
-        '          opponent.fighterClass = "balanced";\n'
-        '        }\n'
-        '        gameStarted = true;',
-        "set online fighters and class roles",
-    )
+
 
     html = replace_once(
         html,
