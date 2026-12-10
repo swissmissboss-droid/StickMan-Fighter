@@ -51,12 +51,19 @@ jobs:
           grep -q 'CHOOSE YOUR FIGHTER CLASS' _site/index.html
           grep -q 'throwHoldTimer = 0.22' _site/index.html
           grep -q 'classStrikeScale' _site/index.html
+          grep -q 'ONLINE 2 PLAYER' _site/index.html
+          grep -q 'sb_publishable_' _site/index.html
+          grep -q 'match-start' _site/index.html
+          grep -q 'fight:' _site/index.html
 
       - name: Upload website
         uses: actions/upload-pages-artifact@v4
         with:
+          name: stickman-online-pages
           path: _site
 
       - name: Deploy website
         id: deployment
         uses: actions/deploy-pages@v4
+        with:
+          artifact_name: stickman-online-pages
