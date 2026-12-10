@@ -62,6 +62,25 @@ jobs:
                   print(f"--- around line {i+1} ---")
                   for j in range(max(0,i-12), min(len(lines),i+55)):
                       print(f"{j+1}: {lines[j][:500]}")
+          print("=== THROW AND CLASS SOURCE LOCATIONS ===")
+          searches = [
+              "case \"hipThrow\"", "case \"takedownThrow\"", "solveSkeleton(",
+              "const player =", "new StickmanFighter", "home-screen",
+              "homeScreenEl", "playButtonEl", "startButton", "class-menu",
+              "currentMove === \"hipThrow\"", "this.currentMove === \"hipThrow\""
+          ]
+          for term in searches:
+              found = [i for i, line in enumerate(lines) if term in line]
+              print(f"TERM {term}: {found[:15]}")
+              for i in found[:2]:
+                  for j in range(max(0,i-8), min(len(lines),i+30)):
+                      print(f"{j+1}: {lines[j][:500]}")
+          print("=== HTML MENU RANGE ===")
+          for i,line in enumerate(lines[:1000]):
+              if "home-screen" in line or "homeScreen" in line or "playButton" in line:
+                  print(f"--- around {i+1} ---")
+                  for j in range(max(0,i-8),min(len(lines),i+25)):
+                      print(f"{j+1}: {lines[j][:400]}")
           PY
 
       - name: Upload website
