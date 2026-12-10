@@ -753,12 +753,12 @@ def main() -> None:
 
     html = replace_once(
         html,
-        '        if (!gameStarted) {\n          if (e.code === "Enter" || e.code === "Space") startGame();\n          return;\n        }\n\n        heldKeys.add(e.code);',
-        '        if (!gameStarted) {\n'
-        '          if (!onlineActive && (e.code === "Enter" || e.code === "Space")) startGame();\n'
-        '          return;\n'
-        '        }\n\n'
-        '        heldKeys.add(e.code);\n'
+        '          if (!gameStarted) {\n            if (e.code === "Enter" || e.code === "Space") startGame();\n            return;\n          }\n\n          heldKeys.add(e.code);',
+        '          if (!gameStarted) {\n'
+        '            if (!onlineActive && (e.code === "Enter" || e.code === "Space")) startGame();\n'
+        '            return;\n'
+        '          }\n\n'
+        '          heldKeys.add(e.code);\n'
         '        if (onlineActive && onlineRole === "guest") {\n'
         '          if (ONLINE_CONTROL_CODES.has(e.code)) sendOnlineEvent("control", { clientId: onlineClientId, code: e.code, down: true });\n'
         '          return;\n'
