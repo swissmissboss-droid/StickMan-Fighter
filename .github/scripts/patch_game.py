@@ -396,6 +396,7 @@ def main() -> None:
         onlineStarting = false;
         onlineHelloSent = false;
         onlineSnapshotTimer = 0;
+        onlineRenderTargets = null;
         remoteHeldKeys.clear();
         if (opponent) opponent.isAI = true;
         if (onlineCreateButton) onlineCreateButton.disabled = false;
@@ -578,6 +579,7 @@ def main() -> None:
         if (!onlineActive || onlineRole !== "host" || !onlineStarted) return;
         sendOnlineEvent("state", {
           clientId: onlineClientId,
+          arenaWidth: logicalWidth,
           hostWins: youWins,
           guestWins: rivalWins,
           roundOverTimer: roundOverTimer,
@@ -590,22 +592,64 @@ def main() -> None:
         });
       }
 
+      function scaleOnlineFighterState(state, scaleX) {
+        const scaled = JSON.parse(JSON.stringify(state || {}));
+        if (Number.isFinite(scaled.x)) scaled.x *= scaleX;
+        if (Number.isFinite(scaled.vx)) scaled.vx *= scaleX;
+        return scaled;
+      }
+
+      function interpolateOnlineStateValue(current, target, amount) {
+        if (typeof target === "number" && Number.isFinite(target)) {
+          if (typeof current !== "number" || !Number.isFinite(current)) return target;
+          if (Number.isInteger(current) && Number.isInteger(target)) return target;
+          return current + (target - current) * amount;
+        }
+        if (Array.isArray(target)) {
+          return target.map((value, index) =>
+            interpolateOnlineStateValue(Array.isArray(current) ? current[index] : undefined, value, amount)
+          );
+        }
+        if (target && typeof target === "object") {
+          const currentObject = current && typeof current === "object" && !Array.isArray(current)
+            ? current
+            : {};
+          const result = {};
+          for (const key of Object.keys(target)) {
+            result[key] = interpolateOnlineStateValue(currentObject[key], target[key], amount);
+          }
+          return result;
+        }
+        return target;
+      }
+
+      function interpolateOnlineFighter(fighter, target, amount) {
+        if (!target) return;
+        const currentState = {};
+        for (const key of Object.keys(target)) currentState[key] = fighter[key];
+        restoreFighter(fighter, interpolateOnlineStateValue(currentState, target, amount));
+      }
+
       function applyOnlineMatchState(data) {
-        const previousPositions = {
-          player: { x: player.x, y: player.y },
-          opponent: { x: opponent.x, y: opponent.y }
-        };
-        restoreFighter(player, data.player);
-        restoreFighter(opponent, data.opponent);
+        const hostArenaWidth = Number(data.arenaWidth);
+        const scaleX = onlineRole === "guest" && Number.isFinite(hostArenaWidth) && hostArenaWidth > 0
+          ? logicalWidth / hostArenaWidth
+          : 1;
+        const nextPlayerState = scaleOnlineFighterState(data.player, scaleX);
+        const nextOpponentState = scaleOnlineFighterState(data.opponent, scaleX);
+
         if (onlineRole === "guest") {
+          if (!onlineRenderTargets) {
+            restoreFighter(player, nextPlayerState);
+            restoreFighter(opponent, nextOpponentState);
+          }
           onlineRenderTargets = {
-            player: { x: player.x, y: player.y },
-            opponent: { x: opponent.x, y: opponent.y }
+            player: nextPlayerState,
+            opponent: nextOpponentState
           };
-          player.x = previousPositions.player.x;
-          player.y = previousPositions.player.y;
-          opponent.x = previousPositions.opponent.x;
-          opponent.y = previousPositions.opponent.y;
+        } else {
+          restoreFighter(player, data.player);
+          restoreFighter(opponent, data.opponent);
         }
         youWins = data.guestWins || 0;
         rivalWins = data.hostWins || 0;
@@ -639,6 +683,7 @@ def main() -> None:
         onlineStarting = false;
         onlineStarted = true;
         onlineSnapshotTimer = 0;
+        onlineRenderTargets = null;
         setOnlineStatus("ONLINE MATCH IN PROGRESS.");
         if (onlineRole === "host") {
           sendOnlineEvent("lobby", {
@@ -858,11 +903,9 @@ def main() -> None:
         '        }\n'
         '        if (onlineActive && onlineRole === "guest" && gameStarted) {\n'
         '          if (onlineRenderTargets) {\n'
-        '            const blend = 1 - Math.exp(-dt * 24);\n'
-        '            player.x += (onlineRenderTargets.player.x - player.x) * blend;\n'
-        '            player.y += (onlineRenderTargets.player.y - player.y) * blend;\n'
-        '            opponent.x += (onlineRenderTargets.opponent.x - opponent.x) * blend;\n'
-        '            opponent.y += (onlineRenderTargets.opponent.y - opponent.y) * blend;\n'
+        '            const blend = 1 - Math.exp(-dt * 42);\n'
+        '            interpolateOnlineFighter(player, onlineRenderTargets.player, blend);\n'
+        '            interpolateOnlineFighter(opponent, onlineRenderTargets.opponent, blend);\n'
         '          }\n'
         '          updateLocalHUD();\n'
         '        }\n\n'
