@@ -18,6 +18,16 @@ def main() -> None:
     target = Path(sys.argv[1])
     html = target.read_text(encoding="utf-8")
 
+    # Temporary build diagnostic: locate the existing combo/damage bonus logic.
+    import re
+    for term in ("combo", "streak", "damageBonus", "damageMult", "hitChain"):
+        matches = list(re.finditer(term, html, re.IGNORECASE))
+        print(f"DIAGNOSTIC {term}: {len(matches)} matches")
+        for match in matches[:12]:
+            start = max(0, match.start() - 180)
+            end = min(len(html), match.end() + 260)
+            print("DIAGNOSTIC CONTEXT:", re.sub(r"\\s+", " ", html[start:end]))
+
     html = replace_once(
         html,
         '          this.isAI = Boolean(options.isAI);',
