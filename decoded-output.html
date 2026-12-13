@@ -1,0 +1,3618 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>2D MMA Stickman Fighter</title>
+  <style>
+    /* Reset and clean full-viewport canvas presentation */
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #c4cdd8;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      color: #111827;
+    }
+
+    #game-container {
+      position: relative;
+      width: 100vw;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+
+    /* Minimal Top-Left Current Move HUD */
+    #hud-top {
+      position: absolute;
+      top: 18px;
+      left: 22px;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      z-index: 10;
+    }
+
+    .move-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: rgba(255, 255, 255, 0.86);
+      backdrop-filter: blur(6px);
+      border: 1px solid rgba(0, 0, 0, 0.08);
+      border-radius: 10px;
+      padding: 7px 14px;
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.04);
+    }
+
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background-color: #111827;
+      transition: transform 0.12s ease, background-color 0.12s ease;
+    }
+
+    .status-dot.active-strike {
+      background-color: #dc2626;
+      transform: scale(1.3);
+    }
+
+    .status-dot.active-defense {
+      background-color: #2563eb;
+      transform: scale(1.2);
+    }
+
+    #move-name {
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: #0a0a0a;
+    }
+
+    #move-phase {
+      font-size: 11px;
+      font-weight: 500;
+      color: #4b5563;
+      padding-left: 2px;
+    }
+
+    /* Minimal Top-Right Rival & Match Health Strip */
+    #hud-match {
+      position: absolute;
+      top: 18px;
+      right: 22px;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 6px;
+      z-index: 10;
+    }
+
+    .match-card {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      background: rgba(255, 255, 255, 0.90);
+      backdrop-filter: blur(6px);
+      border: 1px solid rgba(0, 0, 0, 0.08);
+      border-radius: 12px;
+      padding: 10px 15px;
+      box-shadow: 0 3px 12px rgba(0, 0, 0, 0.07);
+    }
+
+    .fighter-meter {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      width: 150px;
+    }
+
+    .fighter-meter-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      font-weight: 850;
+      letter-spacing: 0.055em;
+      text-transform: uppercase;
+    }
+
+    .meter-track {
+      width: 100%;
+      height: 12px;
+      background: rgba(15, 23, 42, 0.14);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .meter-fill {
+      height: 100%;
+      width: 100%;
+      border-radius: 999px;
+      transition: width 0.14s ease-out;
+    }
+
+    .meter-fill.you {
+      background: linear-gradient(90deg, #b91c1c, #ef4444);
+    }
+
+    .meter-fill.rival {
+      background: linear-gradient(90deg, #2563eb, #1d4ed8);
+    }
+
+    .vs-pill {
+      font-size: 11px;
+      font-weight: 900;
+      color: #475569;
+      background: rgba(15, 23, 42, 0.07);
+      padding: 4px 7px;
+      border-radius: 6px;
+    }
+
+    #match-round-text {
+      padding: 5px 10px;
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.88);
+      border: 1px solid rgba(15, 23, 42, 0.08);
+      color: #334155;
+      font-size: 10px;
+      font-weight: 900;
+      letter-spacing: 0.13em;
+      text-transform: uppercase;
+    }
+
+    #final-screen {
+      position: absolute;
+      inset: 0;
+      z-index: 120;
+      display: grid;
+      place-items: center;
+      padding: 20px;
+      background:
+        radial-gradient(ellipse at 18% 18%, rgba(220, 38, 38, 0.24), transparent 38%),
+        radial-gradient(ellipse at 82% 78%, rgba(37, 99, 235, 0.24), transparent 40%),
+        linear-gradient(135deg, rgba(5, 9, 17, 0.96), rgba(14, 22, 36, 0.97));
+      backdrop-filter: blur(7px);
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+      transition: opacity 0.28s ease, visibility 0.28s ease;
+    }
+
+    #final-screen.visible {
+      opacity: 1;
+      visibility: visible;
+    }
+
+    .final-panel {
+      width: min(100%, 560px);
+      padding: clamp(28px, 6vw, 52px);
+      text-align: center;
+      color: #f8fafc;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 22px;
+      background: linear-gradient(145deg, rgba(24, 34, 52, 0.97), rgba(8, 13, 24, 0.98));
+      box-shadow: 0 28px 90px rgba(0, 0, 0, 0.48);
+    }
+
+    .final-kicker {
+      color: #aab7ca;
+      font-size: 10px;
+      font-weight: 900;
+      letter-spacing: 0.24em;
+      text-transform: uppercase;
+    }
+
+    #final-result-title {
+      margin-top: 16px;
+      color: #ef4444;
+      font-size: clamp(42px, 9vw, 76px);
+      font-weight: 950;
+      letter-spacing: -0.055em;
+      line-height: 0.98;
+      text-transform: uppercase;
+      text-shadow: 0 8px 28px rgba(220, 38, 38, 0.22);
+    }
+
+    #final-screen.rival-win #final-result-title {
+      color: #60a5fa;
+      text-shadow: 0 8px 28px rgba(37, 99, 235, 0.24);
+    }
+
+    .final-result-divider {
+      display: flex;
+      width: 160px;
+      height: 4px;
+      margin: 24px auto;
+      overflow: hidden;
+      border-radius: 999px;
+    }
+
+    .final-result-divider span:first-child { width: 50%; background: #dc2626; }
+    .final-result-divider span:last-child { width: 50%; background: #2563eb; }
+
+    .final-score-label {
+      color: #94a3b8;
+      font-size: 10px;
+      font-weight: 900;
+      letter-spacing: 0.22em;
+    }
+
+    #final-score {
+      margin-top: 7px;
+      color: #f8fafc;
+      font-size: clamp(40px, 8vw, 62px);
+      font-weight: 950;
+      letter-spacing: 0.08em;
+      font-variant-numeric: tabular-nums;
+    }
+
+    #final-return-note {
+      margin-top: 22px;
+      color: #8492a8;
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+    }
+
+    #round-banner {
+      position: absolute;
+      top: 42%;
+      left: 50%;
+      transform: translate(-50%, -50%) scale(0.82);
+      pointer-events: none;
+      z-index: 20;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      padding: 16px 34px;
+      border-radius: 16px;
+      background: rgba(255, 255, 255, 0.94);
+      backdrop-filter: blur(8px);
+      border: 2px solid rgba(220, 38, 38, 0.35);
+      box-shadow: 0 14px 36px rgba(15, 23, 42, 0.18);
+      text-align: center;
+      opacity: 0;
+      transition: opacity 0.18s ease-out, transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    #round-banner.visible {
+      opacity: 1;
+      transform: translate(-50%, -50%) scale(1);
+    }
+
+    #round-banner.rival-win {
+      border-color: rgba(29, 78, 216, 0.35);
+    }
+
+    #round-ko-title {
+      font-size: clamp(32px, 5vw, 54px);
+      font-weight: 900;
+      line-height: 1;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #dc2626;
+      text-shadow: 0 2px 10px rgba(220, 38, 38, 0.18);
+    }
+
+    #round-banner.rival-win #round-ko-title {
+      color: #1d4ed8;
+      text-shadow: 0 2px 10px rgba(29, 78, 216, 0.18);
+    }
+
+    #round-ko-sub {
+      font-size: clamp(12px, 1.5vw, 15px);
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #1e293b;
+    }
+
+    /* Minimal Bottom Controls Bar */
+    #hud-bottom {
+      position: absolute;
+      bottom: 12px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: min(96vw, 960px);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 7px;
+      z-index: 10;
+    }
+
+    .controls-row {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 6px 12px;
+      background: rgba(255, 255, 255, 0.85);
+      backdrop-filter: blur(6px);
+      border: 1px solid rgba(0, 0, 0, 0.08);
+      border-radius: 10px;
+      padding: 6px 14px;
+      font-size: 11.5px;
+      color: #374151;
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.03);
+    }
+
+    .ctrl-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      white-space: nowrap;
+    }
+
+    kbd {
+      display: inline-block;
+      padding: 1px 5px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 10.5px;
+      font-weight: 600;
+      color: #111827;
+      background-color: #f3f4f6;
+      border: 1px solid #d1d5db;
+      border-radius: 4px;
+      box-shadow: 0 1px 0 rgba(0, 0, 0, 0.08);
+    }
+
+    /* Compact Move Trigger Strip for quick testing / touch */
+    .moves-strip {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 4px;
+      max-width: 100%;
+    }
+
+    .move-btn {
+      appearance: none;
+      border: 1px solid rgba(0, 0, 0, 0.1);
+      background: rgba(255, 255, 255, 0.82);
+      color: #1f2937;
+      font-size: 10.5px;
+      font-weight: 600;
+      padding: 4px 8px;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: background-color 0.12s ease, color 0.12s ease, transform 0.08s ease;
+    }
+
+    .move-btn:hover {
+      background: #111827;
+      color: #ffffff;
+    }
+
+    .move-btn:active {
+      transform: scale(0.95);
+    }
+
+    /* Main menu / home screen */
+    #game-container.menu-active #hud-top,
+    #game-container.menu-active #hud-match,
+    #game-container.menu-active #hud-bottom {
+      visibility: hidden;
+    }
+
+    #home-screen {
+      position: absolute;
+      inset: 0;
+      z-index: 100;
+      display: grid;
+      place-items: center;
+      padding: 24px;
+      overflow-y: auto;
+      background:
+        radial-gradient(ellipse at 18% 18%, rgba(220, 38, 38, 0.20), transparent 38%),
+        radial-gradient(ellipse at 82% 78%, rgba(37, 99, 235, 0.20), transparent 40%),
+        linear-gradient(135deg, rgba(8, 13, 23, 0.94), rgba(18, 27, 42, 0.94));
+      backdrop-filter: blur(5px);
+      opacity: 1;
+      visibility: visible;
+      transition: opacity 0.24s ease, visibility 0.24s ease;
+    }
+
+    #home-screen.hidden {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+
+    .home-panel {
+      width: min(100%, 660px);
+      padding: clamp(24px, 5vw, 42px);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      border-radius: 22px;
+      background: linear-gradient(145deg, rgba(21, 30, 46, 0.96), rgba(9, 14, 25, 0.96));
+      box-shadow: 0 28px 90px rgba(0, 0, 0, 0.42);
+      color: #f8fafc;
+      text-align: center;
+    }
+
+    .home-kicker {
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+      margin-bottom: 18px;
+      color: #cbd5e1;
+      font-size: 11px;
+      font-weight: 850;
+      letter-spacing: 0.22em;
+      text-transform: uppercase;
+    }
+
+    .home-kicker::before,
+    .home-kicker::after {
+      content: "";
+      width: 28px;
+      height: 2px;
+      background: linear-gradient(90deg, #dc2626, #2563eb);
+    }
+
+    .home-title {
+      font-size: clamp(42px, 8vw, 76px);
+      line-height: 0.92;
+      font-weight: 950;
+      letter-spacing: -0.065em;
+      text-transform: uppercase;
+      text-shadow: 0 8px 30px rgba(0, 0, 0, 0.42);
+    }
+
+    .home-title .title-red { color: #ef4444; }
+    .home-title .title-light { color: #f8fafc; }
+
+    .home-subtitle {
+      margin-top: 17px;
+      color: #aab7ca;
+      font-size: 12px;
+      font-weight: 750;
+      letter-spacing: 0.19em;
+      text-transform: uppercase;
+    }
+
+    .home-accent-bar {
+      display: flex;
+      width: min(230px, 55%);
+      height: 4px;
+      margin: 24px auto;
+      overflow: hidden;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.12);
+    }
+
+    .home-accent-bar span:first-child { width: 50%; background: #dc2626; }
+    .home-accent-bar span:last-child { width: 50%; background: #2563eb; }
+
+    .home-play-button {
+      appearance: none;
+      width: min(100%, 310px);
+      min-height: 58px;
+      border: 0;
+      border-radius: 12px;
+      background: linear-gradient(100deg, #b91c1c, #ef4444 52%, #dc2626);
+      color: white;
+      cursor: pointer;
+      font: inherit;
+      font-size: 15px;
+      font-weight: 950;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      box-shadow: 0 10px 28px rgba(220, 38, 38, 0.28);
+      transition: transform 0.14s ease, filter 0.14s ease, box-shadow 0.14s ease;
+    }
+
+    .home-play-button:hover {
+      filter: brightness(1.1);
+      transform: translateY(-2px);
+      box-shadow: 0 14px 34px rgba(220, 38, 38, 0.38);
+    }
+
+    .home-play-button:active { transform: translateY(1px) scale(0.99); }
+    .home-play-button:focus-visible { outline: 3px solid #f8fafc; outline-offset: 4px; }
+
+    .home-enter-hint {
+      margin-top: 12px;
+      color: #8492a8;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+    }
+
+    .home-controls {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+      margin-top: 30px;
+      text-align: left;
+    }
+
+    .home-control-card {
+      min-width: 0;
+      padding: 12px 10px;
+      border: 1px solid rgba(203, 213, 225, 0.12);
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.045);
+    }
+
+    .home-control-label {
+      display: block;
+      margin-bottom: 6px;
+      color: #94a3b8;
+      font-size: 9px;
+      font-weight: 850;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+    }
+
+    .home-control-keys {
+      color: #f8fafc;
+      font-size: 11px;
+      font-weight: 750;
+      line-height: 1.55;
+    }
+
+    .home-control-keys kbd {
+      color: #e2e8f0;
+      background: #273449;
+      border-color: #475569;
+      box-shadow: none;
+    }
+
+    @media (max-width: 640px) {
+      #home-screen { padding: 14px; }
+      .home-panel { padding: 26px 18px; border-radius: 17px; }
+      .home-controls { grid-template-columns: 1fr; gap: 6px; margin-top: 22px; }
+      .home-control-card { padding: 9px 11px; }
+      .home-control-label { margin-bottom: 3px; }
+    }
+
+    @media (max-height: 560px) and (min-width: 641px) {
+      #home-screen { align-items: start; }
+      .home-panel { padding-top: 20px; padding-bottom: 20px; }
+      .home-kicker { margin-bottom: 10px; }
+      .home-title { font-size: 48px; }
+      .home-subtitle { margin-top: 9px; }
+      .home-accent-bar { margin: 14px auto; }
+      .home-controls { margin-top: 16px; }
+    }
+
+    @media (max-width: 640px) {
+      .controls-row {
+        font-size: 10px;
+        padding: 5px 8px;
+        gap: 4px 8px;
+      }
+      .move-btn {
+        font-size: 9.5px;
+        padding: 3px 6px;
+      }
+      #hud-top {
+        top: 10px;
+        left: 10px;
+      }
+      #hud-match {
+        top: 10px;
+        right: 10px;
+      }
+      .match-card {
+        gap: 8px;
+        padding: 8px 9px;
+      }
+      .fighter-meter {
+        width: 92px;
+        gap: 4px;
+      }
+      .fighter-meter-header {
+        font-size: 10.5px;
+      }
+      .meter-track {
+        height: 10px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="game-container">
+    <!-- Minimal Current Move Display -->
+    <div id="hud-top">
+      <div class="move-badge">
+        <span id="status-dot" class="status-dot"></span>
+        <span id="move-name">Ready Stance</span>
+      </div>
+      <div id="move-phase">Orthodox Stance (Left Forward)</div>
+    </div>
+
+    <!-- Minimal Match Health & Round Status -->
+    <div id="hud-match">
+      <div class="match-card">
+        <div class="fighter-meter">
+          <div class="fighter-meter-header">
+            <span style="color:#b91c1c;">You <span id="you-wins">0</span></span>
+            <span id="you-hp-text">100</span>
+          </div>
+          <div class="meter-track">
+            <div id="you-hp-bar" class="meter-fill you"></div>
+          </div>
+        </div>
+        <span class="vs-pill">VS</span>
+        <div class="fighter-meter">
+          <div class="fighter-meter-header">
+            <span id="rival-hp-text">100</span>
+            <span style="color:#1d4ed8;"><span id="rival-wins">0</span> Rival</span>
+          </div>
+          <div class="meter-track">
+            <div id="rival-hp-bar" class="meter-fill rival" style="margin-left:auto;"></div>
+          </div>
+        </div>
+      </div>
+      <div id="match-round-text">BEST OF 3 · ROUND 1</div>
+    </div>
+
+    <!-- Centered KO Announcement Banner -->
+    <div id="round-banner">
+      <span id="round-ko-title">KO!</span>
+      <span id="round-ko-sub">You Win Round</span>
+    </div>
+
+    <!-- Final match result; automatically returns to the home screen. -->
+    <div id="final-screen" aria-live="polite">
+      <div class="final-panel">
+        <div class="final-kicker">Fight Night · Match Complete</div>
+        <div id="final-result-title">YOU WIN</div>
+        <div class="final-result-divider"><span></span><span></span></div>
+        <div class="final-score-label">FINAL SCORE</div>
+        <div id="final-score">2 — 0</div>
+        <div id="final-return-note">Returning to the home screen…</div>
+      </div>
+    </div>
+
+    <!-- Main Rendering Canvas -->
+    <canvas id="arena"></canvas>
+
+    <!-- Clean Control Legend & Direct Move Triggers -->
+    <div id="hud-bottom">
+      <div class="controls-row">
+        <span class="ctrl-item"><kbd>A</kbd>/<kbd>D</kbd> Shuffle (<kbd>2×</kbd> Step)</span>
+        <span class="ctrl-item"><kbd>W</kbd> Jump</span>
+        <span class="ctrl-item"><kbd>S</kbd> Crouch / Low Guard</span>
+        <span class="ctrl-item"><kbd>↑</kbd> Uppercut</span>
+        <span class="ctrl-item"><kbd>→</kbd> Punch</span>
+        <span class="ctrl-item"><kbd>↓</kbd> Low Kick</span>
+        <span class="ctrl-item"><kbd>←</kbd> High Kick</span>
+        <span class="ctrl-item"><kbd>↑</kbd>+<kbd>→</kbd> Hip Throw</span>
+        <span class="ctrl-item"><kbd>↓</kbd>+<kbd>←</kbd> Takedown</span>
+        <span class="ctrl-item"><kbd>R</kbd> Reset</span>
+      </div>
+      <div class="moves-strip" id="quick-moves">
+        <button class="move-btn" data-move="uppercut">↑ Uppercut</button>
+        <button class="move-btn" data-move="punch">→ Normal Punch</button>
+        <button class="move-btn" data-move="lowKick">↓ Low Kick</button>
+        <button class="move-btn" data-move="highKick">← High Kick (Switch)</button>
+        <button class="move-btn" data-move="hipThrow">↑+→ Hip Throw</button>
+        <button class="move-btn" data-move="takedownThrow">↓+← Takedown</button>
+      </div>
+    </div>
+
+    <!-- Home screen shown before the first round -->
+    <div id="home-screen" role="dialog" aria-modal="true" aria-labelledby="home-title">
+      <div class="home-panel">
+        <div class="home-kicker">Fight Night</div>
+        <h1 class="home-title" id="home-title"><span class="title-red">Stickman</span><br><span class="title-light">MMA</span></h1>
+        <p class="home-subtitle">Enter the arena. Take the win.</p>
+        <div class="home-accent-bar" aria-hidden="true"><span></span><span></span></div>
+        <button class="home-play-button" id="play-button" type="button">Start Fight</button>
+        <div class="home-enter-hint">Or press Enter to play</div>
+
+        <div class="home-controls" aria-label="Game controls">
+          <div class="home-control-card">
+            <span class="home-control-label">Movement</span>
+            <div class="home-control-keys"><kbd>A</kbd> / <kbd>D</kbd> Move<br><kbd>W</kbd> Jump · <kbd>S</kbd> Low guard<br>Standing still or moving = automatic high guard</div>
+          </div>
+          <div class="home-control-card">
+            <span class="home-control-label">Strikes</span>
+            <div class="home-control-keys"><kbd>↑</kbd> Uppercut<br><kbd>→</kbd> Punch · <kbd>↓</kbd> Low kick · <kbd>←</kbd> High kick</div>
+          </div>
+          <div class="home-control-card">
+            <span class="home-control-label">Throws</span>
+            <div class="home-control-keys"><kbd>↑</kbd> + <kbd>→</kbd> Hip throw<br><kbd>↓</kbd> + <kbd>←</kbd> Takedown</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * 2D MMA Stickman Fighter
+     * Single-file procedural animation engine with vector-projected 2-bone Inverse Kinematics,
+     * anatomical joint constraints, anticipation-execution-recovery choreography, and delta-time physics.
+     */
+    (function () {
+      "use strict";
+
+      // =========================================================================
+      // 1. MATH & INTERPOLATION HELPERS
+      // =========================================================================
+      function clamp(val, min, max) {
+        return Math.max(min, Math.min(max, val));
+      }
+
+      function lerp(a, b, t) {
+        return a + (b - a) * t;
+      }
+
+      function damp(current, target, lambda, dt) {
+        return current + (target - current) * (1 - Math.exp(-lambda * dt));
+      }
+
+      function smoothstep(t) {
+        const c = clamp(t, 0, 1);
+        return c * c * (3 - 2 * c);
+      }
+
+      function easeOutCubic(t) {
+        const c = clamp(t, 0, 1);
+        return 1 - Math.pow(1 - c, 3);
+      }
+
+      function easeInOutCubic(t) {
+        const c = clamp(t, 0, 1);
+        return c < 0.5 ? 4 * c * c * c : 1 - Math.pow(-2 * c + 2, 3) / 2;
+      }
+
+      function distToSegment(px, py, x1, y1, x2, y2) {
+        const dx = x2 - x1;
+        const dy = y2 - y1;
+        const lenSq = dx * dx + dy * dy;
+        if (lenSq < 1e-6) return Math.hypot(px - x1, py - y1);
+        const t = clamp(((px - x1) * dx + (py - y1) * dy) / lenSq, 0, 1);
+        return Math.hypot(px - (x1 + t * dx), py - (y1 + t * dy));
+      }
+
+      /**
+       * Strike envelope with windup anticipation (< 0), crisp execution (0 -> 1),
+       * and smooth recovery (1 -> 0).
+       */
+      function evalStrikeEnvelope(prog, peakStart, peakEnd, anticipationDepth) {
+        if (prog < peakStart) {
+          const t = prog / Math.max(0.0001, peakStart);
+          return -Math.sin(t * Math.PI) * anticipationDepth;
+        }
+        if (prog <= peakEnd) {
+          const t = (prog - peakStart) / Math.max(0.0001, peakEnd - peakStart);
+          return easeOutCubic(t);
+        }
+        const t = (prog - peakEnd) / Math.max(0.0001, 1 - peakEnd);
+        return 1 - easeInOutCubic(t);
+      }
+
+      /**
+       * Smooth 0 -> 1 -> 0 weight-shift envelope peaking at peakProg.
+       */
+      function evalBellCurve(prog, peakProg) {
+        if (prog <= peakProg) {
+          return smoothstep(prog / Math.max(0.0001, peakProg));
+        }
+        return 1 - smoothstep((prog - peakProg) / Math.max(0.0001, 1 - peakProg));
+      }
+
+      // =========================================================================
+      // 2. STICKMAN ANATOMY PROPORTIONS (CONSISTENT SOLID BLACK DESIGN)
+      // =========================================================================
+      const ANATOMY = {
+        color: "#0b0b0d",
+        baseHipHeight: 82,
+        spineLen: 52,
+        neckLen: 12,
+        headCenterOffset: 15,
+        headRadius: 17,
+
+        shoulderSpread: 14,
+        hipSpread: 11,
+
+        upperArmLen: 33,
+        forearmLen: 32,
+        thighLen: 46,
+        shinLen: 45,
+        footLen: 15,
+
+        pelvisRadius: 8.5,
+        chestRadius: 10.5,
+        neckRadius: 5.5,
+        upperArmRadius: 6.2,
+        forearmRadius: 5.2,
+        fistRadius: 6.2,
+        thighRadius: 7.8,
+        shinRadius: 6.2,
+        ankleRadius: 4.8,
+        toeRadius: 4.0
+      };
+
+      // =========================================================================
+      // 3. TWO-BONE INVERSE KINEMATICS SOLVER
+      // =========================================================================
+      function solveTwoBoneIK(root, target, len1, len2, bendHint) {
+        const dx = target.x - root.x;
+        const dy = target.y - root.y;
+        const rawDist = Math.hypot(dx, dy);
+
+        const minReach = Math.abs(len1 - len2) + 0.5;
+        const maxReach = len1 + len2 - 0.1;
+        const dist = clamp(rawDist, minReach, maxReach);
+
+        const ux = rawDist > 1e-5 ? dx / rawDist : 0;
+        const uy = rawDist > 1e-5 ? dy / rawDist : -1;
+
+        const end = {
+          x: root.x + ux * dist,
+          y: root.y + uy * dist
+        };
+
+        const perpA = { x: -uy, y: ux };
+        const perpB = { x: uy, y: -ux };
+        const dotA = perpA.x * bendHint.x + perpA.y * bendHint.y;
+        const perp = dotA >= 0 ? perpA : perpB;
+
+        const a = (len1 * len1 - len2 * len2 + dist * dist) / (2 * dist);
+        const h = Math.sqrt(Math.max(0, len1 * len1 - a * a));
+
+        const joint = {
+          x: root.x + ux * a + perp.x * h,
+          y: root.y + uy * a + perp.y * h
+        };
+
+        return { joint, end };
+      }
+
+      // =========================================================================
+      // 4. MOVE DEFINITIONS & METADATA (SIMPLIFIED 4-ARROW MMA MOVESET + THROWS)
+      // =========================================================================
+      const MOVE_CATALOG = {
+        ready: { label: "Ready Stance", category: "neutral", sub: "Balanced Guard", duration: 0 },
+        moving: {
+          label: "Shuffle",
+          altLabel: "Stepping",
+          category: "neutral",
+          sub: "MMA Stance Shuffle",
+          altSub: "Full Stride Steps (Double-Tap)",
+          duration: 0
+        },
+        punch: {
+          label: "Straight Punch",
+          altLabel: "Cross Punch",
+          category: "strike",
+          sub: "Lead Straight (Forward Hand)",
+          altSub: "Rear Cross (Back Hand)",
+          duration: 0.27
+        },
+        uppercut: {
+          label: "Uppercut",
+          altLabel: "Lead Uppercut",
+          category: "strike",
+          sub: "Rear Uppercut (Back Hand)",
+          altSub: "Lead Uppercut (Forward Hand)",
+          duration: 0.35
+        },
+        lowKick: {
+          label: "Low Kick",
+          altLabel: "Rear Low Kick",
+          category: "strike",
+          sub: "Forward Foot Low Kick",
+          altSub: "Back Foot Low Kick",
+          duration: 0.36
+        },
+        highKick: {
+          label: "High Kick",
+          altLabel: "Lead High Kick",
+          category: "strike",
+          sub: "Back Foot High Kick → Switch Stance",
+          altSub: "Forward Foot High Kick",
+          duration: 0.52
+        },
+        hipThrow: {
+          label: "Clinch Hip Throw",
+          category: "strike",
+          sub: "Collar-Tie Pivot & Hip Slam (↑ + →)",
+          duration: 0.64
+        },
+        takedownThrow: {
+          label: "Double-Leg Takedown",
+          category: "strike",
+          sub: "Low Penetration Shoot & Slam (↓ + ←)",
+          duration: 0.66
+        },
+        gettingUp: {
+          label: "Getting Up",
+          category: "defense",
+          sub: "Ground Recovery",
+          duration: 0.58
+        },
+        downed: {
+          label: "Downed",
+          category: "defense",
+          sub: "Waiting for input or a hit",
+          duration: 0
+        },
+        crouching: { label: "Crouching", category: "defense", sub: "Low Level Change & Guard", duration: 0 },
+        jumping: { label: "Jumping", category: "neutral", sub: "Explosive Vertical Leap", duration: 0 },
+        landing: { label: "Landing", category: "neutral", sub: "Bent-Knee Impact Absorption", duration: 0.17 }
+      };
+
+      const COMBO_CHAIN_WINDOW_MS = 600;
+      const THROW_CHORD_WINDOW_MS = 95;
+      const DOUBLE_TAP_WINDOW_MS = 280;
+
+      // =========================================================================
+      // 5. ARENA IMPACT SPARKS & MATCH EFFECTS MANAGER
+      // =========================================================================
+      class ArenaEffects {
+        constructor() {
+          this.sparks = [];
+          this.slamShake = 0;
+        }
+
+        reset() {
+          this.sparks = [];
+          this.slamShake = 0;
+        }
+
+        spawnHit(x, y, heavy = false, colorMode = "crimson") {
+          const rays = [];
+          const rayCount = heavy ? 9 : 7;
+          for (let i = 0; i < rayCount; i++) {
+            const a = (i / rayCount) * Math.PI * 2 + (Math.random() - 0.5) * 0.25;
+            rays.push({
+              cos: Math.cos(a),
+              sin: Math.sin(a),
+              len: (heavy ? 18 : 13) + Math.random() * 14
+            });
+          }
+
+          this.sparks.push({
+            x,
+            y,
+            age: 0,
+            life: heavy ? 0.28 : 0.21,
+            heavy,
+            colorMode,
+            rays
+          });
+        }
+
+        triggerSlamShake() {
+          this.slamShake = 1.0;
+        }
+
+        update(dt) {
+          if (this.slamShake > 0) {
+            this.slamShake = Math.max(0, this.slamShake - dt * 4.5);
+          }
+          for (let i = this.sparks.length - 1; i >= 0; i--) {
+            this.sparks[i].age += dt;
+            if (this.sparks[i].age >= this.sparks[i].life) {
+              this.sparks.splice(i, 1);
+            }
+          }
+        }
+      }
+
+      // =========================================================================
+      // 6. PROCEDURAL MMA STICKMAN FIGHTER CONTROLLER (PLAYER & RIVAL OPPONENT)
+      // =========================================================================
+      class StickmanFighter {
+        constructor(xPos, options = {}) {
+          this.isAI = Boolean(options.isAI);
+          this.defaultFacing = options.facing || 1;
+          this.reset(xPos, this.defaultFacing);
+        }
+
+        reset(xPos, facing = this.defaultFacing) {
+          this.x = xPos;
+          this.y = 0;
+          this.vx = 0;
+          this.vy = 0;
+
+          // Orthodox stance: 1 = Left Forward, -1 = Right Forward
+          this.stance = 1;
+          this.facing = facing;
+          this.grounded = true;
+
+          // Health, combo & hitstun reaction state
+          this.maxHp = 100;
+          this.hp = 100;
+          this.comboCount = 0;
+          this.comboTimer = 0;
+          this.hitFlash = 0;
+          this.hitstunTimer = 0;
+          this.hitstunDuration = 0;
+          this.hitReactZone = "body";
+          this.knockdownTimer = 0;
+          this.blockType = "none";
+          this.isBlocking = false;
+          this.blockTimer = 0;
+          // Throw-only pose state must not leak into normal jumps after recovery.
+          this.throwAirborne = false;
+          // A player-controlled fighter stays down until input or a landed hit.
+          // The AI gets a short recovery delay after landing, then gets up on its own.
+          this.isDowned = false;
+          this.aiGetUpTimer = 0;
+
+          // Active move state & alternating limb combo tracking
+          this.currentMove = "ready";
+          this.moveTimer = 0;
+          this.moveDuration = 0;
+          this.useOtherLimb = false;
+          this.lastAttackMove = null;
+          this.lastAttackTime = 0;
+          this.lastLimbSide = null;
+          this.hitRegistered = false;
+          this.throwGrabbed = false;
+          this.throwSlammed = false;
+          this.throwImpactPending = false;
+          this.throwImpactColor = "crimson";
+          this.lastArrowKey = null;
+          this.lastArrowTime = 0;
+
+          // Holdable states & footwork mode (shuffle vs double-tap stepping)
+          this.isCrouching = false;
+          this.isStepping = false;
+          this.stepPhase = 0;
+          this.lastMoveKey = null;
+          this.lastMoveKeyTime = 0;
+          this.idleTime = Math.random() * 4;
+
+          // AI Sparring Brain State
+          this.aiState = {
+            thinkTimer: 0.35,
+            moveDir: 0,
+            crouchTimer: 0,
+            queuedChainMove: null,
+            queuedChainDelay: 0
+          };
+
+          // Smoothed pose state & solved joint coordinates
+          this.currentPose = null;
+          this.joints = null;
+          this.trails = [];
+        }
+
+        /**
+         * Autonomous MMA sparring AI that manages range, reacts to incoming strikes,
+         * and executes punches, uppercuts, low kicks, high kicks, and clinch throws.
+         */
+        computeAIInput(dt, player) {
+          const input = { left: false, right: false, crouch: false };
+          if (!player || this.hp <= 0 || player.hp <= 0) {
+            return input;
+          }
+
+          if (this.isDowned || this.hitstunTimer > 0 || this.knockdownTimer > 0 || this.currentMove === "gettingUp") {
+            this.aiState.queuedChainMove = null;
+            return input;
+          }
+
+          const scale = getArenaScale();
+          const dx = player.x - this.x;
+          const absDist = Math.abs(dx);
+          const dirToPlayer = dx >= 0 ? 1 : -1;
+
+          // Execute queued combo follow-up (e.g., 1-2 punch-cross or punch-lowKick)
+          if (this.aiState.queuedChainMove && !this.isActiveStrike()) {
+            this.aiState.queuedChainDelay -= dt;
+            if (this.aiState.queuedChainDelay <= 0) {
+              const nextMove = this.aiState.queuedChainMove;
+              this.aiState.queuedChainMove = null;
+              this.triggerMove(nextMove);
+              return input;
+            }
+          }
+
+          // The AI normally holds a high guard. It occasionally drops into a low
+          // guard when it recognizes an incoming low kick, but does not react perfectly.
+          if (this.aiState.crouchTimer > 0) {
+            this.aiState.crouchTimer -= dt;
+            input.crouch = true;
+            return input;
+          }
+
+          if (
+            !this.isActiveStrike() &&
+            this.grounded &&
+            player.currentMove === "lowKick" &&
+            player.moveDuration > 0 &&
+            player.moveTimer / player.moveDuration < 0.34 &&
+            absDist < 155 * scale &&
+            Math.random() < dt * 2.0
+          ) {
+            this.aiState.crouchTimer = 0.30;
+            input.crouch = true;
+            return input;
+          }
+
+          // Footwork & Attack Decision Timer
+          this.aiState.thinkTimer -= dt;
+          if (this.aiState.thinkTimer <= 0) {
+            const idealMin = 84 * scale;
+            const idealMax = 122 * scale;
+
+            if (absDist > idealMax + 35 * scale) {
+              // Close the distance briskly
+              this.aiState.moveDir = dirToPlayer;
+              if (absDist > 210 * scale && !this.isStepping) {
+                this.isStepping = true;
+                this.stepPhase = 0;
+              }
+              this.aiState.thinkTimer = 0.24 + Math.random() * 0.22;
+            } else if (absDist < idealMin - 18 * scale) {
+              // In clinch range: either shoot a throw or circle back out
+              if (!this.isActiveStrike() && this.grounded && Math.random() < 0.36) {
+                this.aiState.moveDir = 0;
+                this.triggerMove(Math.random() < 0.52 ? "hipThrow" : "takedownThrow", true);
+                this.aiState.thinkTimer = 0.85 + Math.random() * 0.45;
+              } else {
+                this.aiState.moveDir = -dirToPlayer;
+                this.aiState.thinkTimer = 0.28 + Math.random() * 0.22;
+              }
+            } else {
+              // Prime sparring range: weave footwork or launch an MMA combination
+              const roll = Math.random();
+              if (!this.isActiveStrike() && this.grounded && roll < 0.56) {
+                this.aiState.moveDir = 0;
+                const attackRoll = Math.random();
+                if (attackRoll < 0.34) {
+                  this.triggerMove("punch");
+                  if (Math.random() < 0.55) {
+                    this.aiState.queuedChainMove = Math.random() < 0.65 ? "punch" : "lowKick";
+                    this.aiState.queuedChainDelay = 0.16;
+                  }
+                } else if (attackRoll < 0.56) {
+                  this.triggerMove("lowKick");
+                } else if (attackRoll < 0.78) {
+                  this.triggerMove("uppercut");
+                } else if (attackRoll < 0.93) {
+                  this.triggerMove("highKick");
+                } else {
+                  this.triggerMove(Math.random() < 0.5 ? "hipThrow" : "takedownThrow", true);
+                }
+                this.aiState.thinkTimer = 0.68 + Math.random() * 0.55;
+              } else {
+                // Rhythmic in-and-out sparring footwork
+                const stepChoice = Math.random();
+                if (stepChoice < 0.42) {
+                  this.aiState.moveDir = dirToPlayer;
+                } else if (stepChoice < 0.76) {
+                  this.aiState.moveDir = -dirToPlayer;
+                } else {
+                  this.aiState.moveDir = 0;
+                }
+                this.aiState.thinkTimer = 0.32 + Math.random() * 0.32;
+              }
+            }
+          }
+
+          if (this.aiState.moveDir < 0) input.left = true;
+          if (this.aiState.moveDir > 0) input.right = true;
+          return input;
+        }
+
+        requestGetUp() {
+          // A thrown fighter must be fully on the mat before recovery can begin.
+          // Pressing another button while airborne does not queue an automatic get-up.
+          if (!this.isDowned || !this.grounded || this.hp <= 0) return false;
+
+          this.isDowned = false;
+          this.aiGetUpTimer = 0;
+          this.knockdownTimer = 0;
+          this.hitstunTimer = 0;
+          this.hitstunDuration = 0;
+          this.vx = 0;
+          this.vy = 0;
+          this.isCrouching = false;
+          this.isStepping = false;
+          // Clear the throw reaction before returning to normal movement. The prone/get-up
+          // pose is now driven by explicit throw state, not this reusable hit-reaction field.
+          this.hitReactZone = "body";
+          this.throwAirborne = false;
+          this.throwImpactPending = false;
+          this.blockType = "none";
+          this.isBlocking = false;
+          this.blockTimer = 0;
+          this.currentMove = "gettingUp";
+          this.moveTimer = 0;
+          this.moveDuration = MOVE_CATALOG.gettingUp.duration;
+          return true;
+        }
+
+        update(dt, rawInput, arenaWidth, opponent, effects) {
+          this.idleTime += dt;
+
+          // Decay hit flash & combo counter
+          if (this.hitFlash > 0) {
+            this.hitFlash = Math.max(0, this.hitFlash - dt * 6.0);
+          }
+          if (this.blockTimer > 0) {
+            this.blockTimer = Math.max(0, this.blockTimer - dt);
+          }
+          if (this.comboTimer > 0) {
+            this.comboTimer = Math.max(0, this.comboTimer - dt);
+            if (this.comboTimer === 0) {
+              this.comboCount = 0;
+            }
+          }
+          if (this.knockdownTimer > 0) {
+            this.knockdownTimer = Math.max(0, this.knockdownTimer - dt);
+          }
+
+          // Advance hitstun recoil timer
+          if (this.hitstunTimer > 0) {
+            this.hitstunTimer = Math.max(0, this.hitstunTimer - dt);
+          }
+
+          // A grounded throw victim stays down until a real control is pressed.
+          // A/D/S are held-state controls, so handle them here as well as on keydown.
+          if (
+            this.isDowned &&
+            !this.isAI &&
+            rawInput &&
+            (rawInput.left || rawInput.right || rawInput.crouch)
+          ) {
+            this.requestGetUp();
+          }
+
+          // The AI does not need player input to recover. Its timer only runs once
+          // it is fully grounded, so it cannot start getting up in the middle of a throw.
+          if (this.isAI && this.isDowned && this.grounded && this.hp > 0) {
+            this.aiGetUpTimer = Math.max(0, this.aiGetUpTimer - dt);
+            if (this.aiGetUpTimer <= 0) {
+              this.requestGetUp();
+            }
+          }
+
+          // Always face the opponent when grounded and neutral so cross-ups turn naturally
+          if (
+            opponent &&
+            this.grounded &&
+            !this.isDowned &&
+            this.currentMove !== "gettingUp" &&
+            !this.isActiveStrike() &&
+            this.hitstunTimer <= 0 &&
+            this.knockdownTimer <= 0 &&
+            Math.abs(opponent.x - this.x) > 14
+          ) {
+            this.facing = opponent.x >= this.x ? 1 : -1;
+          }
+
+          const input = this.isAI ? this.computeAIInput(dt, opponent) : rawInput;
+          const incapacitated =
+            this.isDowned ||
+            this.hitstunTimer > 0 ||
+            this.knockdownTimer > 0 ||
+            this.currentMove === "gettingUp" ||
+            this.hp <= 0;
+
+          // Advance active timed move (punches, kicks, throws, landing)
+          if (this.moveDuration > 0) {
+            this.moveTimer += dt;
+            if (this.moveTimer >= this.moveDuration) {
+              if (this.currentMove === "highKick" && !this.useOtherLimb) {
+                this.stance = -this.stance;
+              }
+              this.currentMove = "ready";
+              this.moveTimer = 0;
+              this.moveDuration = 0;
+              this.useOtherLimb = false;
+              this.hitRegistered = false;
+              this.throwGrabbed = false;
+              this.throwSlammed = false;
+            }
+          }
+
+          // Standing/walking automatically protects the head. Holding S crouches
+          // into a low guard. Active attacks, jumps, hitstun and knockdowns leave
+          // the fighter open until they return to a neutral grounded state.
+          this.isCrouching = Boolean(!incapacitated && input.crouch && this.grounded);
+          const canGuard =
+            this.grounded &&
+            !incapacitated &&
+            !this.isDowned &&
+            this.hp > 0 &&
+            !this.isActiveStrike() &&
+            this.currentMove !== "gettingUp" &&
+            this.currentMove !== "landing";
+          this.blockType = canGuard ? (this.isCrouching ? "low" : "high") : "none";
+          this.isBlocking = this.blockType !== "none";
+
+          // Horizontal movement (A = Left, D = Right)
+          const moveDir = incapacitated ? 0 : (input.right ? 1 : 0) - (input.left ? 1 : 0);
+          if (moveDir === 0) {
+            this.isStepping = false;
+          }
+
+          const baseSpeed = this.isCrouching ? 185 : this.isStepping ? 470 : 320;
+          let targetVx = moveDir * baseSpeed;
+
+          // Add forward step-in lunge during strikes and throws
+          if (!incapacitated && this.isActiveStrike()) {
+            targetVx += this.getAttackForwardVelocity();
+          }
+
+          // Preserve most of the sideways momentum during a throw so the victim
+          // visibly travels away from the attacker before hitting the mat.
+          const accel = this.grounded
+            ? (incapacitated ? 10 : 24)
+            : (incapacitated ? 1.8 : 6);
+          this.vx = damp(this.vx, targetVx, accel, dt);
+          this.x += this.vx * dt;
+
+          if (this.isStepping && this.grounded && Math.abs(this.vx) > 25) {
+            this.stepPhase += (Math.abs(this.vx) / 68) * dt * Math.PI;
+          }
+
+          // Keep fighters within stage bounds & prevent walking straight through each other
+          const margin = 80;
+          this.x = clamp(this.x, margin, arenaWidth - margin);
+
+          if (
+            opponent &&
+            this.grounded &&
+            opponent.grounded &&
+            !this.isDowned &&
+            !opponent.isDowned &&
+            this.knockdownTimer <= 0 &&
+            opponent.knockdownTimer <= 0
+          ) {
+            const isThrow =
+              this.currentMove === "hipThrow" || this.currentMove === "takedownThrow";
+            const minSep = (isThrow ? 36 : 46) * getArenaScale();
+            const sep = opponent.x - this.x;
+            if (Math.abs(sep) < minSep) {
+              const pushDir = sep >= 0 ? 1 : -1;
+              const overlap = (minSep - Math.abs(sep)) * 0.5;
+              this.x = clamp(this.x - pushDir * overlap, margin, arenaWidth - margin);
+              opponent.x = clamp(opponent.x + pushDir * overlap, margin, arenaWidth - margin);
+            }
+          }
+
+          // Vertical physics (Jump & Gravity)
+          if (!this.grounded) {
+            const gravity = 1780;
+            this.vy -= gravity * dt;
+            this.y += this.vy * dt;
+
+            if (this.y <= 0) {
+              this.y = 0;
+              this.vy = 0;
+              this.grounded = true;
+
+              // The impact happens on contact with the mat, not at the start of the throw.
+              if (this.throwAirborne) this.throwAirborne = false;
+              if (this.throwImpactPending) {
+                this.throwImpactPending = false;
+                if (effects) {
+                  effects.triggerSlamShake();
+                  effects.spawnHit(
+                    this.x,
+                    Math.round(logicalHeight * 0.77 - 10),
+                    true,
+                    this.throwImpactColor
+                  );
+                }
+              }
+
+              if (!this.isDowned && !this.isActiveStrike() && this.knockdownTimer <= 0) {
+                this.currentMove = "landing";
+                this.moveTimer = 0;
+                this.moveDuration = MOVE_CATALOG.landing.duration;
+              }
+            }
+          }
+
+          // Determine passive state when no timed move is active
+          if (this.moveDuration === 0) {
+            if (this.isDowned && this.grounded) {
+              this.currentMove = "downed";
+            } else if (!this.grounded) {
+              this.currentMove = "jumping";
+            } else if (this.isCrouching) {
+              this.currentMove = "crouching";
+            } else if (Math.abs(this.vx) > 18) {
+              this.currentMove = "moving";
+            } else {
+              this.currentMove = "ready";
+            }
+          }
+
+          // Evaluate target pose, blend smoothly, and solve anatomical IK skeleton
+          const targetPose = this.computeTargetPose();
+          if (!this.currentPose) {
+            this.currentPose = { ...targetPose };
+          } else {
+            const blendSpeed = this.getPoseBlendSpeed();
+            for (const key in targetPose) {
+              this.currentPose[key] = damp(this.currentPose[key], targetPose[key], blendSpeed, dt);
+            }
+          }
+
+          this.joints = this.solveSkeleton(this.currentPose);
+          if (opponent) {
+            this.checkOpponentHit(opponent, effects);
+          }
+          this.updateTrails(dt);
+        }
+
+        /**
+         * Computes screen-space hurtboxes (head, torso, legs) for this stickman fighter.
+         */
+        getScreenHurtboxes(groundY, scale) {
+          const j = this.joints;
+          const toScreen = (pt) => ({
+            x: this.x + (pt.x - this.x) * scale,
+            y: groundY - pt.y * scale
+          });
+          return {
+            head: toScreen(j.headCenter),
+            chest: toScreen(j.chest),
+            pelvis: toScreen(j.pelvis),
+            leftAnkle: toScreen(j.leftAnkle),
+            rightAnkle: toScreen(j.rightAnkle),
+            headRadius: (ANATOMY.headRadius + 2) * scale,
+            torsoRadius: 15 * scale,
+            legRadius: 13 * scale
+          };
+        }
+
+        /**
+         * Receives a landed strike from the opposing fighter with realistic hitstun,
+         * knockback, damage, and procedural recoil.
+         */
+        receiveStrike(attacker, moveName, isAltLimb, contactX, contactY, zone, effects) {
+          const damageMap = {
+            punch: isAltLimb ? 6 : 4,
+            uppercut: 8,
+            lowKick: 5,
+            highKick: 10
+          };
+          const zoneMult = zone === "head" ? 1.25 : zone === "body" ? 1.0 : 0.85;
+          const baseDamage = (damageMap[moveName] || 5) * zoneMult;
+
+          // High guard catches head and upper-body strikes, including uppercuts.
+          // Low guard catches body/leg attacks, but uppercuts and high kicks punish it.
+          // Throws are resolved separately and always bypass ordinary guard.
+          const blockedByHigh =
+            this.blockType === "high" &&
+            moveName !== "lowKick" &&
+            (zone === "head" || zone === "body");
+          const blockedByLow =
+            this.blockType === "low" &&
+            moveName !== "uppercut" &&
+            moveName !== "highKick" &&
+            (zone === "body" || zone === "legs");
+          const isBlocked = blockedByHigh || blockedByLow;
+          const dmg = Math.max(1, Math.round(baseDamage * (isBlocked ? 0.25 : 1)));
+
+          const wasDowned = this.isDowned;
+          this.hp = Math.max(0, this.hp - dmg);
+          if (isBlocked) {
+            this.blockTimer = 0.18;
+            this.hitFlash = 0;
+            if (effects) effects.spawnHit(contactX, contactY, false, "block");
+            // A blocked hit deals chip damage but causes no normal hitstun or combo.
+            // Chip damage can still finish a fighter, so preserve normal KO handling.
+            if (this.hp <= 0) {
+              this.blockType = "none";
+              this.isBlocking = false;
+              this.knockdownTimer = 1.6;
+              this.vy = 240;
+              this.grounded = false;
+              this.vx = attacker.facing * 310;
+            }
+            return;
+          }
+          this.blockType = "none";
+          this.isBlocking = false;
+          this.hitFlash = 1.0;
+
+          if (wasDowned && this.hp > 0) {
+            this.aiGetUpTimer = 0;
+            // A clean hit wakes a grounded throw victim. Start the recovery once;
+            // clear the throw-only pose state so later jumps and kicks animate normally.
+            this.isDowned = false;
+            this.knockdownTimer = 0;
+            this.throwAirborne = false;
+            this.throwImpactPending = false;
+            this.hitReactZone = "body";
+            this.hitstunDuration = 0;
+            this.hitstunTimer = 0;
+            this.currentMove = "gettingUp";
+            this.moveTimer = 0;
+            this.moveDuration = MOVE_CATALOG.gettingUp.duration;
+          } else {
+            this.hitReactZone = wasDowned ? "thrown" : zone;
+            this.hitstunDuration = moveName === "highKick" || moveName === "uppercut" ? 0.30 : 0.22;
+            this.hitstunTimer = this.hitstunDuration;
+
+            // Interrupt defender's current windup/strike.
+            this.currentMove = "ready";
+            this.moveTimer = 0;
+            this.moveDuration = 0;
+          }
+
+          const pushDir = attacker.facing;
+          const kbMap = {
+            punch: isAltLimb ? 190 : 135,
+            uppercut: 165,
+            lowKick: 155,
+            highKick: 265
+          };
+          this.vx = pushDir * (kbMap[moveName] || 150);
+
+          if (this.hp <= 0) {
+            this.isDowned = wasDowned;
+            this.knockdownTimer = 1.6;
+            this.vy = 240;
+            this.grounded = false;
+            this.vx = pushDir * 310;
+          }
+
+          attacker.comboCount += 1;
+          attacker.comboTimer = 1.85;
+
+          if (effects) {
+            const heavy =
+              moveName === "highKick" ||
+              moveName === "uppercut" ||
+              (moveName === "punch" && isAltLimb);
+            effects.spawnHit(contactX, contactY, heavy, attacker.isAI ? "cobalt" : "crimson");
+          }
+        }
+
+        /**
+         * Receives a landed grappling throw (Hip Throw or Double-Leg Takedown),
+         * launching the defender into an airborne slam and mat recovery.
+         */
+        receiveThrow(attacker, moveName, contactX, contactY, effects) {
+          const isHipThrow = moveName === "hipThrow";
+          const dmg = isHipThrow ? 12 : 11;
+          this.hp = Math.max(0, this.hp - dmg);
+          this.hitFlash = 1.0;
+          this.hitReactZone = "thrown";
+          this.hitstunDuration = 0;
+          this.hitstunTimer = 0;
+          this.blockType = "none";
+          this.isBlocking = false;
+          this.blockTimer = 0;
+          // No countdown: the victim stays down until a button or a landed strike wakes them.
+          this.knockdownTimer = 0;
+          this.isDowned = true;
+          // AI waits briefly after touching down, then starts its normal get-up pose.
+          // Player-controlled fighters keep the manual get-up behavior.
+          this.aiGetUpTimer = this.isAI ? 1.15 : 0;
+          this.throwAirborne = true;
+          this.throwImpactPending = true;
+          this.throwImpactColor = attacker.isAI ? "cobalt" : "crimson";
+
+          this.currentMove = "ready";
+          this.moveTimer = 0;
+          this.moveDuration = 0;
+
+          const pushDir = attacker.facing;
+          this.grounded = false;
+          this.y = Math.max(this.y, 24);
+          // A stronger arc makes the lift and fall readable instead of looking like a hop.
+          this.vy = isHipThrow ? 470 : 420;
+          this.vx = pushDir * (isHipThrow ? 460 : 500);
+
+          attacker.comboCount += 1;
+          attacker.comboTimer = 2.1;
+
+          // Impact sparks and camera shake are deferred until the victim actually
+          // reaches the mat (see the vertical-physics landing handler).
+        }
+
+        /**
+         * Checks whether this fighter's active punch, kick, or throw connects
+         * with the opposing fighter's head, torso, or legs.
+         */
+        checkOpponentHit(opponent, effects) {
+          if (!this.isActiveStrike() || this.moveDuration <= 0 || !this.joints || !opponent.joints) {
+            return;
+          }
+          if (opponent.hp <= 0 || opponent.currentMove === "gettingUp") return;
+          // A downed fighter is only woken by a hit after reaching the mat, not mid-throw.
+          if (opponent.isDowned && !opponent.grounded) return;
+
+          const prog = clamp(this.moveTimer / this.moveDuration, 0, 1);
+          const groundY = Math.round(logicalHeight * 0.77);
+          const scale = getArenaScale();
+          const targetBoxes = opponent.getScreenHurtboxes(groundY, scale);
+
+          // Grappling Throws: Phase 1 clinch/leg-wrap grab -> Phase 2 explosive throw slam
+          if (this.currentMove === "hipThrow" || this.currentMove === "takedownThrow") {
+            const isHipThrow = this.currentMove === "hipThrow";
+            const reachDist = (isHipThrow ? 115 : 124) * scale;
+            const signedDist = (opponent.x - this.x) * this.facing;
+
+            if (
+              !this.throwGrabbed &&
+              prog >= 0.14 &&
+              prog <= 0.42 &&
+              signedDist >= -10 &&
+              signedDist <= reachDist
+            ) {
+              this.throwGrabbed = true;
+              opponent.hitFlash = 0.65;
+              opponent.hitstunTimer = 0.36;
+              opponent.hitstunDuration = 0.36;
+              opponent.hitReactZone = isHipThrow ? "body" : "legs";
+              opponent.x = this.x + this.facing * 46 * scale;
+            }
+
+            if (this.throwGrabbed && !this.throwSlammed && prog >= 0.42 && prog <= 0.68) {
+              this.throwSlammed = true;
+              const contactPt = isHipThrow ? targetBoxes.chest : targetBoxes.pelvis;
+              opponent.receiveThrow(this, this.currentMove, contactPt.x, contactPt.y, effects);
+            }
+            return;
+          }
+
+          if (this.hitRegistered || prog < 0.22 || prog > 0.64) return;
+
+          const toScreen = (pt) => ({
+            x: this.x + (pt.x - this.x) * scale,
+            y: groundY - pt.y * scale
+          });
+
+          const j = this.joints;
+          const isLeft = this.lastLimbSide === "left";
+          const strikePoints = [];
+
+          if (this.currentMove === "punch" || this.currentMove === "uppercut") {
+            strikePoints.push(toScreen(isLeft ? j.leftWrist : j.rightWrist));
+          } else {
+            strikePoints.push(toScreen(isLeft ? j.leftToe : j.rightToe));
+            strikePoints.push(toScreen(isLeft ? j.leftAnkle : j.rightAnkle));
+          }
+
+          const limbRadius = 11 * scale;
+
+          for (const pt of strikePoints) {
+            const dHead = Math.hypot(pt.x - targetBoxes.head.x, pt.y - targetBoxes.head.y);
+            if (dHead <= targetBoxes.headRadius + limbRadius) {
+              this.hitRegistered = true;
+              opponent.receiveStrike(
+                this,
+                this.currentMove,
+                this.useOtherLimb,
+                pt.x,
+                pt.y,
+                "head",
+                effects
+              );
+              return;
+            }
+
+            const dTorso = distToSegment(
+              pt.x,
+              pt.y,
+              targetBoxes.pelvis.x,
+              targetBoxes.pelvis.y,
+              targetBoxes.chest.x,
+              targetBoxes.chest.y
+            );
+            if (dTorso <= targetBoxes.torsoRadius + limbRadius) {
+              this.hitRegistered = true;
+              opponent.receiveStrike(
+                this,
+                this.currentMove,
+                this.useOtherLimb,
+                pt.x,
+                pt.y,
+                "body",
+                effects
+              );
+              return;
+            }
+
+            const dLeftLeg = distToSegment(
+              pt.x,
+              pt.y,
+              targetBoxes.leftAnkle.x,
+              targetBoxes.leftAnkle.y,
+              targetBoxes.pelvis.x,
+              targetBoxes.pelvis.y
+            );
+            const dRightLeg = distToSegment(
+              pt.x,
+              pt.y,
+              targetBoxes.rightAnkle.x,
+              targetBoxes.rightAnkle.y,
+              targetBoxes.pelvis.x,
+              targetBoxes.pelvis.y
+            );
+            if (Math.min(dLeftLeg, dRightLeg) <= targetBoxes.legRadius + limbRadius) {
+              this.hitRegistered = true;
+              opponent.receiveStrike(
+                this,
+                this.currentMove,
+                this.useOtherLimb,
+                pt.x,
+                pt.y,
+                "legs",
+                effects
+              );
+              return;
+            }
+          }
+        }
+
+        isActiveStrike() {
+          return [
+            "punch",
+            "uppercut",
+            "lowKick",
+            "highKick",
+            "hipThrow",
+            "takedownThrow"
+          ].includes(this.currentMove);
+        }
+
+        /**
+         * Returns a forward step-in velocity pulse during the launch & extension phase
+         * of each punch, kick, and throw so every technique advances the fighter slightly.
+         */
+        getAttackForwardVelocity() {
+          if (!this.isActiveStrike() || this.moveDuration <= 0) return 0;
+          const prog = clamp(this.moveTimer / this.moveDuration, 0, 1);
+
+          if (this.currentMove === "hipThrow") {
+            if (prog > 0.34) return 0;
+            const pulse = Math.sin((prog / 0.34) * Math.PI);
+            return this.facing * 235 * pulse;
+          }
+
+          if (this.currentMove === "takedownThrow") {
+            if (prog > 0.56) return 0;
+            const pulse = Math.sin((prog / 0.56) * Math.PI);
+            return this.facing * 290 * pulse;
+          }
+
+          if (prog < 0.08 || prog > 0.52) return 0;
+
+          const phase = (prog - 0.08) / 0.44;
+          const pulse = Math.sin(phase * Math.PI);
+
+          const lungeSpeeds = {
+            punch: this.useOtherLimb ? 185 : 155,
+            uppercut: 195,
+            lowKick: 170,
+            highKick: 210
+          };
+
+          const peakSpeed = lungeSpeeds[this.currentMove] || 170;
+          return this.facing * peakSpeed * pulse;
+        }
+
+        requestJump() {
+          if (this.requestGetUp()) return;
+          if (
+            this.grounded &&
+            !this.isActiveStrike() &&
+            this.hitstunTimer <= 0 &&
+            this.knockdownTimer <= 0 &&
+            this.currentMove !== "gettingUp" &&
+            this.hp > 0
+          ) {
+            this.grounded = false;
+            this.vy = 630;
+            this.currentMove = "jumping";
+            this.moveTimer = 0;
+            this.moveDuration = 0;
+          }
+        }
+
+        /**
+         * Detects double-taps on A or D so the fighter takes full alternating steps
+         * instead of a low MMA stance shuffle.
+         */
+        handleMoveKeyDown(keyCode) {
+          if (this.requestGetUp()) return;
+          const now = performance.now();
+          if (
+            this.lastMoveKey === keyCode &&
+            now - this.lastMoveKeyTime <= DOUBLE_TAP_WINDOW_MS
+          ) {
+            if (!this.isStepping) {
+              this.isStepping = true;
+              this.stepPhase = 0;
+            }
+          } else {
+            this.isStepping = false;
+          }
+          this.lastMoveKey = keyCode;
+          this.lastMoveKeyTime = now;
+        }
+
+        /**
+         * Maps the 4 arrow keys (plus 2-key throw chords: ↑+→ and ↓+←) to the MMA moveset.
+         */
+        handleAttackKey(keyCode, heldKeys) {
+          if (this.requestGetUp()) return;
+          const now = performance.now();
+          const isPartnerActive = (partnerCode) =>
+            (heldKeys && heldKeys.has(partnerCode)) ||
+            (this.lastArrowKey === partnerCode && now - this.lastArrowTime <= THROW_CHORD_WINDOW_MS);
+
+          this.lastArrowKey = keyCode;
+          this.lastArrowTime = now;
+
+          // Up + Right -> Clinch Hip Throw
+          if (
+            (keyCode === "ArrowUp" && isPartnerActive("ArrowRight")) ||
+            (keyCode === "ArrowRight" && isPartnerActive("ArrowUp"))
+          ) {
+            this.triggerMove("hipThrow", true);
+            return;
+          }
+
+          // Down + Left -> Double-Leg Takedown Throw
+          if (
+            (keyCode === "ArrowDown" && isPartnerActive("ArrowLeft")) ||
+            (keyCode === "ArrowLeft" && isPartnerActive("ArrowDown"))
+          ) {
+            this.triggerMove("takedownThrow", true);
+            return;
+          }
+
+          switch (keyCode) {
+            case "ArrowUp":
+              this.triggerMove("uppercut");
+              break;
+            case "ArrowRight":
+              this.triggerMove("punch");
+              break;
+            case "ArrowDown":
+              this.triggerMove("lowKick");
+              break;
+            case "ArrowLeft":
+              this.triggerMove("highKick");
+              break;
+          }
+        }
+
+        /**
+         * Triggers a punch, kick, or throw with anticipation-execution-recovery timing
+         * and alternates Left/Right limbs when single attacks are chained or spammed.
+         */
+        triggerMove(moveName, force = false) {
+          // On-screen move buttons also count as a deliberate get-up input.
+          if (this.requestGetUp()) return;
+          // Attacks cannot interrupt hitstun, a grounded knockdown, or get-up recovery.
+          if (
+            this.isDowned ||
+            this.currentMove === "gettingUp" ||
+            this.hitstunTimer > 0 ||
+            this.knockdownTimer > 0 ||
+            this.hp <= 0
+          ) return;
+          const meta = MOVE_CATALOG[moveName];
+          if (!meta || meta.duration <= 0) return;
+
+          if (!force && this.isActiveStrike() && this.moveDuration > 0) {
+            const prog = this.moveTimer / this.moveDuration;
+            const minCancelProg =
+              this.currentMove === "highKick" ||
+              this.currentMove === "hipThrow" ||
+              this.currentMove === "takedownThrow"
+                ? 0.84
+                : 0.36;
+            if (prog < minCancelProg) return;
+
+            if (this.currentMove === "highKick" && !this.useOtherLimb) {
+              this.stance = -this.stance;
+            }
+          }
+
+          const now = performance.now();
+          const isThrow = moveName === "hipThrow" || moveName === "takedownThrow";
+
+          if (isThrow) {
+            this.useOtherLimb = false;
+            this.lastLimbSide = null;
+          } else {
+            const defaultLimb =
+              moveName === "punch" || moveName === "lowKick"
+                ? this.stance === 1
+                  ? "left"
+                  : "right"
+                : this.stance === 1
+                  ? "right"
+                  : "left";
+            const altLimb = defaultLimb === "left" ? "right" : "left";
+
+            let useOther = false;
+            if (this.lastLimbSide && now - this.lastAttackTime <= COMBO_CHAIN_WINDOW_MS) {
+              useOther = this.lastLimbSide === defaultLimb;
+            }
+
+            this.useOtherLimb = useOther;
+            this.lastLimbSide = useOther ? altLimb : defaultLimb;
+          }
+
+          this.lastAttackMove = moveName;
+          this.lastAttackTime = now;
+          this.hitRegistered = false;
+          this.throwGrabbed = false;
+          this.throwSlammed = false;
+
+          this.currentMove = moveName;
+          this.moveTimer = 0;
+          this.moveDuration = meta.duration;
+        }
+
+        getPoseBlendSpeed() {
+          if (this.isActiveStrike()) return 40;
+          if (this.currentMove === "landing") return 34;
+          if (this.currentMove === "gettingUp") return 17;
+          if (this.hitReactZone === "thrown" && (this.knockdownTimer > 0 || this.hp <= 0)) return 30;
+          if (!this.grounded) return 22;
+          return 26;
+        }
+
+        /**
+         * Computes the target joint coordinates in stance-relative local coordinates,
+         * then maps lead/rear limbs to physical left/right limbs based on current stance.
+         */
+        computeTargetPose() {
+          const s = this.stance; // 1 = Orthodox (Left Forward), -1 = Southpaw (Right Forward)
+          const t = this.idleTime;
+          const prog = this.moveDuration > 0 ? clamp(this.moveTimer / this.moveDuration, 0, 1) : 0;
+
+          // Subtle rhythmic MMA bounce & guard micro-sway
+          const bounce = Math.sin(t * 6.4);
+          const sway = Math.cos(t * 3.2);
+          const moveSpeedRatio = clamp(Math.abs(this.vx) / 320, 0, 1);
+
+          // Base Orthodox/Southpaw Ready Stance (stance-relative: fwd = lead side, back = rear side)
+          const w = {
+            hipDrop: 2.5 + (bounce + 1) * 1.4,
+            hipShiftX: sway * 1.6,
+            torsoLean: 0.14 + bounce * 0.015,
+            headTilt: -0.05,
+            hipTwist: 0.36 * s,
+            torsoTwist: 0.42 * s,
+
+            fwdFootX: 34,
+            fwdFootY: 0,
+            fwdFootAngle: 0,
+
+            backFootX: -31,
+            backFootY: 0,
+            backFootAngle: 0,
+
+            // Neutral standing and walking stance automatically keeps both hands high.
+            fwdHandX: 25 + sway * 0.8,
+            fwdHandY: 16 + bounce * 0.9,
+
+            backHandX: 13 - sway * 0.6,
+            backHandY: 23 + bounce * 0.7
+          };
+
+          // Movement modulation: Shuffle (single-tap/hold) vs Full Alternating Steps (double-tap)
+          if (this.grounded && moveSpeedRatio > 0.05 && !this.isActiveStrike()) {
+            const dirSign = Math.sign(this.vx) * this.facing;
+            if (this.isStepping && !this.isCrouching) {
+              // Full-stride walking steps where front and back legs alternate past each other
+              const ph = this.stepPhase * dirSign;
+              const stride = 36;
+              const liftHeight = 14;
+
+              const sinFwd = Math.sin(ph);
+              const cosFwd = Math.cos(ph);
+              const sinBack = Math.sin(ph + Math.PI);
+              const cosBack = Math.cos(ph + Math.PI);
+
+              w.fwdFootX = 2 + sinFwd * stride;
+              w.fwdFootY = Math.max(0, cosFwd) * liftHeight;
+              w.fwdFootAngle = -Math.max(0, cosFwd) * 0.16 * dirSign;
+
+              w.backFootX = -2 + sinBack * stride;
+              w.backFootY = Math.max(0, cosBack) * liftHeight;
+              w.backFootAngle = -Math.max(0, cosBack) * 0.16 * dirSign;
+
+              w.hipDrop = 1.5 + Math.abs(sinFwd) * 3.0;
+              w.hipShiftX = sinFwd * 3.5;
+              w.torsoLean = 0.15 + dirSign * 0.05;
+              w.hipTwist = (0.18 + sinBack * 0.24) * s;
+              w.torsoTwist = (0.22 + sinFwd * 0.28) * s;
+
+              // Natural counter-swing of the guard arms with each step
+              w.fwdHandX = 27 + sinBack * 6;
+              w.fwdHandY = -4 + Math.abs(cosFwd) * 2.5;
+              w.backHandX = 14 + sinFwd * 6;
+              w.backHandY = -6 + Math.abs(cosBack) * 2.5;
+            } else {
+              // Quick MMA stance shuffle
+              const shuf = Math.sin(t * 21 * dirSign) * moveSpeedRatio;
+              w.fwdFootX += shuf * 8;
+              w.fwdFootY = Math.max(0, shuf) * 4.5;
+              w.backFootX += shuf * 8;
+              w.backFootY = Math.max(0, -shuf) * 4.5;
+              w.torsoLean += dirSign * 0.05 * moveSpeedRatio;
+            }
+          }
+
+          // Holdable Crouch
+          if (this.isCrouching && !this.isActiveStrike()) {
+            w.hipDrop = 28;
+            w.hipShiftX = -3;
+            w.torsoLean = 0.34;
+            w.headTilt = -0.20;
+            w.fwdFootX = 39;
+            w.backFootX = -35;
+            // Low guard: elbows tucked and gloves lowered to shield the torso/legs.
+            w.fwdHandX = 25;
+            w.fwdHandY = -13;
+            w.backHandX = 13;
+            w.backHandY = -17;
+          }
+
+          // Airborne Jump & Landing
+          if (!this.grounded && !this.isActiveStrike()) {
+            const airRatio = clamp(this.vy / 630, -1, 1);
+            w.hipDrop = 8 - airRatio * 5;
+            w.torsoLean = 0.18 - airRatio * 0.08;
+            w.fwdFootX = 30;
+            w.fwdFootY = 18 + Math.max(0, airRatio) * 10;
+            w.fwdFootAngle = -0.18;
+            w.backFootX = -27;
+            w.backFootY = 14 + Math.max(0, airRatio) * 8;
+            w.backFootAngle = -0.22;
+            w.fwdHandY = 2;
+            w.backHandY = 0;
+          } else if (this.currentMove === "landing") {
+            const landEnv = evalBellCurve(prog, 0.35);
+            w.hipDrop += 20 * landEnv;
+            w.torsoLean += 0.14 * landEnv;
+            w.fwdHandY += 4 * landEnv;
+          }
+
+          // ---------------------------------------------------------------------
+          // STRIKES & THROWS
+          // ---------------------------------------------------------------------
+          switch (this.currentMove) {
+            case "punch": {
+              const e = evalStrikeEnvelope(prog, 0.18, 0.52, 0.24);
+              const snap = Math.max(0, e);
+
+              if (!this.useOtherLimb) {
+                // Lead Straight Punch (Forward Hand)
+                w.hipShiftX += 10 * snap;
+                w.hipDrop += 2.5 * snap;
+                w.torsoLean = lerp(0.14, 0.26, snap);
+                w.hipTwist = lerp(0.36, -0.18, snap) * s;
+                w.torsoTwist = lerp(0.42, -0.44, snap) * s;
+
+                w.fwdHandX = e < 0 ? 31 + e * 22 : lerp(31, 79, snap);
+                w.fwdHandY = lerp(-4, 6, snap);
+                w.backHandX = lerp(13, 17, snap);
+                w.backHandY = lerp(-6, 5, snap);
+              } else {
+                // Rear Cross Punch (Back Hand)
+                w.hipShiftX += 14 * snap;
+                w.hipDrop += 3.5 * snap;
+                w.torsoLean = lerp(0.14, 0.32, snap);
+                w.hipTwist = lerp(0.36, 0.56, snap) * s;
+                w.torsoTwist = lerp(0.42, 0.68, snap) * s;
+                w.backFootAngle = -0.25 * snap;
+
+                w.backHandX = e < 0 ? 13 + e * 20 : lerp(13, 81, snap);
+                w.backHandY = lerp(-6, 6, snap);
+                w.fwdHandX = lerp(31, 18, snap);
+                w.fwdHandY = lerp(-4, 5, snap);
+              }
+              break;
+            }
+
+            case "uppercut": {
+              const e = evalStrikeEnvelope(prog, 0.22, 0.55, 0.34);
+              const snap = Math.max(0, e);
+              const dip = evalBellCurve(prog, 0.22);
+
+              w.hipDrop += 14 * dip - 3 * snap;
+              w.hipShiftX += 10 * snap;
+              w.torsoLean = lerp(0.14, 0.28, dip) - 0.18 * snap;
+
+              if (!this.useOtherLimb) {
+                // Rear Uppercut (Back Hand)
+                w.hipTwist = lerp(0.36, 0.54, snap) * s;
+                w.torsoTwist = lerp(0.42, 0.66, snap) * s;
+                w.backFootAngle = -0.24 * snap;
+
+                if (e < 0) {
+                  w.backHandX = 13 + e * 14;
+                  w.backHandY = -6 + e * 44;
+                } else {
+                  w.backHandX = lerp(13, 52, snap);
+                  w.backHandY = lerp(-20, 28, snap);
+                }
+                w.fwdHandX = lerp(31, 18, snap);
+                w.fwdHandY = lerp(-4, 5, snap);
+              } else {
+                // Lead Uppercut (Forward Hand)
+                w.hipTwist = lerp(0.36, -0.22, snap) * s;
+                w.torsoTwist = lerp(0.42, -0.48, snap) * s;
+
+                if (e < 0) {
+                  w.fwdHandX = 31 + e * 14;
+                  w.fwdHandY = -4 + e * 42;
+                } else {
+                  w.fwdHandX = lerp(31, 54, snap);
+                  w.fwdHandY = lerp(-18, 28, snap);
+                }
+                w.backHandX = lerp(13, 18, snap);
+                w.backHandY = lerp(-6, 5, snap);
+              }
+              break;
+            }
+
+            case "lowKick": {
+              if (!this.useOtherLimb) {
+                // Forward Foot Low Kick
+                const e = evalStrikeEnvelope(prog, 0.20, 0.52, 0.14);
+                const snap = Math.max(0, e);
+                const lift = evalBellCurve(prog, 0.36);
+
+                w.hipShiftX -= 16 * lift;
+                w.hipDrop += 3 * lift;
+                w.torsoLean = lerp(0.14, -0.18, snap);
+                w.hipTwist = lerp(0.36, 0.52, snap) * s;
+                w.torsoTwist = lerp(0.42, 0.18, snap) * s;
+
+                w.backFootX = -31;
+                w.backFootY = 0;
+
+                if (e < 0) {
+                  const ch = -e / 0.14;
+                  w.fwdFootX = lerp(34, 24, ch);
+                  w.fwdFootY = lerp(0, 24, ch);
+                  w.fwdFootAngle = -0.22 * ch;
+                } else {
+                  w.fwdFootX = lerp(24, 78, snap);
+                  w.fwdFootY = lerp(24, 36, snap);
+                  w.fwdFootAngle = lerp(-0.22, 0.18, snap);
+                }
+
+                // Kicking-side arm sweeps down alongside hip; rear hand guards chin
+                w.fwdHandX = lerp(31, 10, snap);
+                w.fwdHandY = lerp(-4, -36, snap);
+                w.backHandX = lerp(13, 22, lift);
+                w.backHandY = lerp(-6, 4, lift);
+              } else {
+                // Rear Foot Low Kick
+                const lift = evalBellCurve(prog, 0.40);
+                const snap = evalBellCurve(prog, 0.44);
+
+                w.hipShiftX += 15 * lift;
+                w.hipDrop += 3 * lift;
+                w.torsoLean = lerp(0.14, -0.18, snap);
+                w.hipTwist = lerp(0.36, -0.35, snap) * s;
+                w.torsoTwist = lerp(0.42, -0.25, snap) * s;
+
+                w.fwdFootX = 34;
+                w.fwdFootY = 0;
+
+                if (prog < 0.22) {
+                  const ch = smoothstep(prog / 0.22);
+                  w.backFootX = lerp(-31, 4, ch);
+                  w.backFootY = lerp(0, 26, ch);
+                  w.backFootAngle = -0.22 * ch;
+                } else if (prog < 0.54) {
+                  const ex = easeOutCubic((prog - 0.22) / 0.32);
+                  w.backFootX = lerp(4, 74, ex);
+                  w.backFootY = lerp(26, 36, ex);
+                  w.backFootAngle = lerp(-0.22, 0.16, ex);
+                } else {
+                  const rec = easeInOutCubic((prog - 0.54) / 0.46);
+                  w.backFootX = lerp(74, -31, rec);
+                  w.backFootY = lerp(36, 0, rec);
+                  w.backFootAngle = lerp(0.16, 0, rec);
+                }
+
+                // Kicking-side rear arm sweeps down alongside hip; lead hand guards chin
+                w.backHandX = lerp(13, 8, snap);
+                w.backHandY = lerp(-6, -36, snap);
+                w.fwdHandX = lerp(31, 24, lift);
+                w.fwdHandY = lerp(-4, 4, lift);
+              }
+              break;
+            }
+
+            case "highKick": {
+              if (!this.useOtherLimb) {
+                // Back Foot High Kick -> Comes down in front to SWITCH feet positions
+                if (prog < 0.24) {
+                  const t1 = smoothstep(prog / 0.24);
+                  w.hipShiftX += 16 * t1;
+                  w.hipDrop += 4 * t1;
+                  w.torsoLean = lerp(0.14, -0.16, t1);
+                  w.hipTwist = lerp(0.36, 0.0, t1) * s;
+                  w.torsoTwist = lerp(0.42, 0.05, t1) * s;
+
+                  w.fwdFootX = 34;
+                  w.fwdFootY = 0;
+
+                  w.backFootX = lerp(-31, 18, t1);
+                  w.backFootY = lerp(0, 68, t1);
+                  w.backFootAngle = -0.24 * t1;
+
+                  w.fwdHandX = lerp(31, 24, t1);
+                  w.fwdHandY = lerp(-4, 4, t1);
+                  w.backHandX = lerp(13, 16, t1);
+                  w.backHandY = lerp(-6, -14, t1);
+                } else if (prog < 0.52) {
+                  const t2 = easeOutCubic((prog - 0.24) / 0.28);
+                  w.hipShiftX += 16;
+                  w.hipDrop += 4;
+                  w.torsoLean = lerp(-0.16, -0.46, t2);
+                  w.headTilt = lerp(-0.05, 0.10, t2);
+                  w.hipTwist = lerp(0.0, -0.44, t2) * s;
+                  w.torsoTwist = lerp(0.05, -0.36, t2) * s;
+
+                  w.fwdFootX = 34;
+                  w.fwdFootY = 0;
+
+                  w.backFootX = lerp(18, 64, t2);
+                  w.backFootY = lerp(68, 116, t2);
+                  w.backFootAngle = lerp(-0.24, -0.06, t2);
+
+                  w.fwdHandX = 24;
+                  w.fwdHandY = lerp(4, 8, t2);
+                  w.backHandX = lerp(16, 8, t2);
+                  w.backHandY = lerp(-14, -38, t2);
+                } else if (prog < 0.80) {
+                  // Bring kicking leg down forward onto the mat while lead foot stays planted
+                  const t3 = easeInOutCubic((prog - 0.52) / 0.28);
+                  w.hipShiftX += lerp(16, 12, t3);
+                  w.hipDrop += lerp(4, 2, t3);
+                  w.torsoLean = lerp(-0.46, 0.08, t3);
+                  w.headTilt = lerp(0.10, -0.04, t3);
+                  w.hipTwist = lerp(-0.44, -0.24, t3) * s;
+                  w.torsoTwist = lerp(-0.36, -0.28, t3) * s;
+
+                  w.backFootX = lerp(64, 34, t3);
+                  w.backFootY = lerp(116, 0, t3);
+                  w.backFootAngle = lerp(-0.06, 0, t3);
+
+                  w.fwdFootX = 34;
+                  w.fwdFootY = 0;
+
+                  w.backHandX = lerp(8, 28, t3);
+                  w.backHandY = lerp(-38, -6, t3);
+                  w.fwdHandX = lerp(24, 16, t3);
+                  w.fwdHandY = lerp(8, -4, t3);
+                } else {
+                  // Now that the kicking foot is planted in front, step the old lead foot back
+                  const t4 = smoothstep((prog - 0.80) / 0.20);
+                  w.hipShiftX += 12 * (1 - t4);
+                  w.torsoLean = lerp(0.08, 0.14, t4);
+                  w.headTilt = lerp(-0.04, -0.05, t4);
+                  w.hipTwist = lerp(-0.24, -0.36, t4) * s;
+                  w.torsoTwist = lerp(-0.28, -0.42, t4) * s;
+
+                  w.backFootX = 34;
+                  w.backFootY = 0;
+
+                  w.fwdFootX = lerp(34, -31, t4);
+                  w.fwdFootY = Math.sin(t4 * Math.PI) * 11;
+                  w.fwdFootAngle = -Math.sin(t4 * Math.PI) * 0.16;
+
+                  w.backHandX = lerp(28, 31, t4);
+                  w.backHandY = lerp(-6, -4, t4);
+                  w.fwdHandX = lerp(16, 13, t4);
+                  w.fwdHandY = lerp(-4, -6, t4);
+                }
+              } else {
+                // Forward Foot High Kick
+                if (prog < 0.24) {
+                  const t1 = smoothstep(prog / 0.24);
+                  w.hipShiftX -= 16 * t1;
+                  w.hipDrop += 4 * t1;
+                  w.torsoLean = lerp(0.14, -0.16, t1);
+                  w.hipTwist = lerp(0.36, 0.56, t1) * s;
+                  w.torsoTwist = lerp(0.42, 0.28, t1) * s;
+
+                  w.backFootX = -31;
+                  w.backFootY = 0;
+
+                  w.fwdFootX = lerp(34, 22, t1);
+                  w.fwdFootY = lerp(0, 66, t1);
+                  w.fwdFootAngle = -0.24 * t1;
+
+                  w.fwdHandX = lerp(31, 18, t1);
+                  w.fwdHandY = lerp(-4, -14, t1);
+                  w.backHandX = lerp(13, 22, t1);
+                  w.backHandY = lerp(-6, 4, t1);
+                } else if (prog < 0.54) {
+                  const t2 = easeOutCubic((prog - 0.24) / 0.30);
+                  w.hipShiftX -= 16;
+                  w.hipDrop += 4;
+                  w.torsoLean = lerp(-0.16, -0.46, t2);
+                  w.headTilt = lerp(-0.05, 0.10, t2);
+                  w.hipTwist = lerp(0.56, 0.62, t2) * s;
+                  w.torsoTwist = lerp(0.28, 0.12, t2) * s;
+
+                  w.backFootX = -31;
+                  w.backFootY = 0;
+
+                  w.fwdFootX = lerp(22, 64, t2);
+                  w.fwdFootY = lerp(66, 116, t2);
+                  w.fwdFootAngle = lerp(-0.24, -0.06, t2);
+
+                  w.fwdHandX = lerp(18, 10, t2);
+                  w.fwdHandY = lerp(-14, -38, t2);
+                  w.backHandX = 22;
+                  w.backHandY = lerp(4, 8, t2);
+                } else {
+                  const t3 = easeInOutCubic((prog - 0.54) / 0.46);
+                  w.hipShiftX -= 16 * (1 - t3);
+                  w.hipDrop += 4 * (1 - t3);
+                  w.torsoLean = lerp(-0.46, 0.14, t3);
+                  w.headTilt = lerp(0.10, -0.05, t3);
+                  w.hipTwist = lerp(0.62, 0.36, t3) * s;
+                  w.torsoTwist = lerp(0.12, 0.42, t3) * s;
+
+                  w.backFootX = -31;
+                  w.backFootY = 0;
+
+                  w.fwdFootX = lerp(64, 34, t3);
+                  w.fwdFootY = lerp(116, 0, t3);
+                  w.fwdFootAngle = lerp(-0.06, 0, t3);
+
+                  w.fwdHandX = lerp(10, 31, t3);
+                  w.fwdHandY = lerp(-38, -4, t3);
+                  w.backHandX = lerp(22, 13, t3);
+                  w.backHandY = lerp(8, -6, t3);
+                }
+              }
+              break;
+            }
+
+            case "hipThrow": {
+              // ↑ + →: Step-in Clinch, Hip Pivot Load, and Forward Hip Throw Slam
+              if (prog < 0.28) {
+                const t1 = smoothstep(prog / 0.28);
+                w.hipShiftX += 12 * t1;
+                w.hipDrop += 16 * t1;
+                w.torsoLean = lerp(0.14, 0.22, t1);
+                w.hipTwist = lerp(0.36, -0.52, t1) * s;
+                w.torsoTwist = lerp(0.42, -0.58, t1) * s;
+                w.headTilt = lerp(-0.05, -0.14, t1);
+
+                w.fwdFootX = lerp(34, 42, t1);
+                w.fwdFootY = 0;
+                w.backFootX = lerp(-31, -18, t1);
+                w.backFootY = 0;
+
+                w.fwdHandX = lerp(31, 48, t1);
+                w.fwdHandY = lerp(-4, 16, t1);
+                w.backHandX = lerp(13, 44, t1);
+                w.backHandY = lerp(-6, -2, t1);
+              } else if (prog < 0.62) {
+                const t2 = easeOutCubic((prog - 0.28) / 0.34);
+                w.hipShiftX += lerp(12, 16, t2);
+                w.hipDrop = lerp(18.5, -2, t2);
+                w.torsoLean = lerp(0.22, 0.66, t2);
+                w.hipTwist = lerp(-0.52, 0.48, t2) * s;
+                w.torsoTwist = lerp(-0.58, 0.62, t2) * s;
+                w.headTilt = lerp(-0.14, -0.22, t2);
+
+                w.fwdFootX = 42;
+                w.fwdFootY = 0;
+
+                w.backFootX = lerp(-18, -36, t2);
+                w.backFootY = lerp(0, 26, t2);
+                w.backFootAngle = lerp(0, -0.34, t2);
+
+                w.fwdHandX = lerp(48, 44, t2);
+                w.fwdHandY = lerp(16, -34, t2);
+                w.backHandX = lerp(44, 38, t2);
+                w.backHandY = lerp(-2, -28, t2);
+              } else {
+                const t3 = easeInOutCubic((prog - 0.62) / 0.38);
+                w.hipShiftX += 16 * (1 - t3);
+                w.hipDrop = lerp(-2, 2.5, t3);
+                w.torsoLean = lerp(0.66, 0.14, t3);
+                w.hipTwist = lerp(0.48, 0.36, t3) * s;
+                w.torsoTwist = lerp(0.62, 0.42, t3) * s;
+                w.headTilt = lerp(-0.22, -0.05, t3);
+
+                w.fwdFootX = lerp(42, 34, t3);
+                w.fwdFootY = 0;
+
+                w.backFootX = lerp(-36, -31, t3);
+                w.backFootY = lerp(26, 0, t3);
+                w.backFootAngle = lerp(-0.34, 0, t3);
+
+                w.fwdHandX = lerp(44, 31, t3);
+                w.fwdHandY = lerp(-34, -4, t3);
+                w.backHandX = lerp(38, 13, t3);
+                w.backHandY = lerp(-28, -6, t3);
+              }
+              break;
+            }
+
+            case "gettingUp": {
+              // Two-stage recovery: first sit the fighter up, then return to stance.
+              if (prog < 0.48) {
+                const t = easeInOutCubic(prog / 0.48);
+                w.hipDrop = lerp(70, 44, t);
+                w.hipShiftX = lerp(-4, -7, t);
+                w.torsoLean = lerp(1.50, 0.88, t);
+                w.headTilt = lerp(-0.04, -0.10, t);
+                w.fwdFootX = lerp(-16, 10, t);
+                w.fwdFootY = 0;
+                w.backFootX = lerp(-58, -34, t);
+                w.backFootY = lerp(0, 4, t);
+                w.fwdHandX = lerp(-10, 20, t);
+                w.fwdHandY = lerp(-7, -20, t);
+                w.backHandX = lerp(-40, 12, t);
+                w.backHandY = lerp(-7, -18, t);
+              } else {
+                const t = easeInOutCubic((prog - 0.48) / 0.52);
+                w.hipDrop = lerp(44, 2.5, t);
+                w.hipShiftX = lerp(-7, 0, t);
+                w.torsoLean = lerp(0.88, 0.14, t);
+                w.headTilt = lerp(-0.10, -0.05, t);
+                w.fwdFootX = lerp(10, 34, t);
+                w.fwdFootY = lerp(0, 0, t);
+                w.backFootX = lerp(-34, -31, t);
+                w.backFootY = lerp(4, 0, t);
+                w.fwdHandX = lerp(20, 31, t);
+                w.fwdHandY = lerp(-20, -4, t);
+                w.backHandX = lerp(12, 13, t);
+                w.backHandY = lerp(-18, -6, t);
+              }
+              break;
+            }
+
+            case "takedownThrow": {
+              // ↓ + ←: Low Level-Change Penetration Shoot, Double-Leg Scoop & Drive Slam
+              if (prog < 0.26) {
+                const t1 = smoothstep(prog / 0.26);
+                w.hipShiftX += 14 * t1;
+                w.hipDrop += 32 * t1;
+                w.torsoLean = lerp(0.14, 0.46, t1);
+                w.hipTwist = lerp(0.36, 0.18, t1) * s;
+                w.torsoTwist = lerp(0.42, 0.12, t1) * s;
+                w.headTilt = lerp(-0.05, -0.32, t1);
+
+                w.fwdFootX = lerp(34, 52, t1);
+                w.fwdFootY = 0;
+                w.backFootX = lerp(-31, -34, t1);
+                w.backFootY = lerp(0, 14, t1);
+                w.backFootAngle = -0.42 * t1;
+
+                w.fwdHandX = lerp(31, 58, t1);
+                w.fwdHandY = lerp(-4, -22, t1);
+                w.backHandX = lerp(13, 52, t1);
+                w.backHandY = lerp(-6, -24, t1);
+              } else if (prog < 0.62) {
+                const t2 = easeOutCubic((prog - 0.26) / 0.36);
+                const liftArc = Math.sin(t2 * Math.PI);
+                w.hipShiftX += lerp(14, 20, t2);
+                w.hipDrop = lerp(34.5, 8, t2);
+                w.torsoLean = lerp(0.46, 0.56, t2);
+                w.hipTwist = lerp(0.18, 0.32, t2) * s;
+                w.torsoTwist = lerp(0.12, 0.28, t2) * s;
+                w.headTilt = lerp(-0.32, -0.24, t2);
+
+                w.fwdFootX = lerp(52, 46, t2);
+                w.fwdFootY = 0;
+                w.backFootX = lerp(-34, 8, t2);
+                w.backFootY = lerp(14, 0, t2);
+                w.backFootAngle = lerp(-0.42, 0, t2);
+
+                w.fwdHandX = lerp(58, 52, t2);
+                w.fwdHandY = lerp(-22, -26, t2) + liftArc * 28;
+                w.backHandX = lerp(52, 46, t2);
+                w.backHandY = lerp(-24, -28, t2) + liftArc * 26;
+              } else {
+                const t3 = easeInOutCubic((prog - 0.62) / 0.38);
+                w.hipShiftX += 20 * (1 - t3);
+                w.hipDrop = lerp(8, 2.5, t3);
+                w.torsoLean = lerp(0.56, 0.14, t3);
+                w.hipTwist = lerp(0.32, 0.36, t3) * s;
+                w.torsoTwist = lerp(0.28, 0.42, t3) * s;
+                w.headTilt = lerp(-0.24, -0.05, t3);
+
+                w.fwdFootX = lerp(46, 34, t3);
+                w.fwdFootY = 0;
+                w.backFootX = lerp(8, -31, t3);
+                w.backFootY = Math.sin(t3 * Math.PI) * 8;
+                w.backFootAngle = 0;
+
+                w.fwdHandX = lerp(52, 31, t3);
+                w.fwdHandY = lerp(-26, -4, t3);
+                w.backHandX = lerp(46, 13, t3);
+                w.backHandY = lerp(-28, -6, t3);
+              }
+              break;
+            }
+          }
+
+          // Procedural hit reactions for regular strikes.
+          if (this.hitstunTimer > 0 && this.hitstunDuration > 0 && this.hitReactZone !== "thrown") {
+            const hProg = 1 - clamp(this.hitstunTimer / this.hitstunDuration, 0, 1);
+            const recoil = Math.sin(hProg * Math.PI);
+            if (this.hitReactZone === "head") {
+              w.hipShiftX -= 10 * recoil;
+              w.hipDrop += 5 * recoil;
+              w.torsoLean = lerp(0.14, -0.34, recoil);
+              w.headTilt = -0.36 * recoil;
+              w.fwdHandX = 24;
+              w.fwdHandY = 6;
+              w.backHandX = 16;
+              w.backHandY = 5;
+            } else if (this.hitReactZone === "legs") {
+              w.hipDrop += 14 * recoil;
+              w.torsoLean = lerp(0.14, 0.30, recoil);
+              w.fwdFootX = lerp(34, 22, recoil);
+              w.fwdFootY = 12 * recoil;
+            } else {
+              w.hipShiftX -= 12 * recoil;
+              w.hipDrop += 12 * recoil;
+              w.torsoLean = lerp(0.14, 0.42, recoil);
+              w.fwdHandX = 22;
+              w.fwdHandY = -12;
+              w.backHandX = 14;
+              w.backHandY = -14;
+            }
+          }
+
+          // A blocked impact gives a brief compact recoil without entering hitstun.
+          if (this.blockTimer > 0 && this.blockType !== "none") {
+            const blockEnv = clamp(this.blockTimer / 0.18, 0, 1);
+            w.hipShiftX -= this.facing * 2.2 * blockEnv;
+            w.torsoLean += 0.035 * blockEnv;
+          }
+
+          // Throw victim is airborne during the arc, then lies fully on the mat.
+          // Explicit throwAirborne/isDowned flags prevent this pose from replacing a later jump.
+          if (this.throwAirborne && !this.grounded) {
+            const airProg = clamp(this.y / 65, 0, 1);
+            w.hipDrop = lerp(28, 18, airProg);
+            w.hipShiftX = -12;
+            w.torsoLean = -0.95;
+            w.headTilt = -0.22;
+            w.fwdFootX = 30;
+            w.fwdFootY = 24 + airProg * 12;
+            w.fwdFootAngle = -0.32;
+            w.backFootX = -28;
+            w.backFootY = 30 + airProg * 10;
+            w.backFootAngle = -0.42;
+            w.fwdHandX = 16;
+            w.fwdHandY = 8;
+            w.backHandX = -10;
+            w.backHandY = 12;
+          } else if (
+            this.grounded &&
+            (this.isDowned || (this.hp <= 0 && this.hitReactZone === "thrown"))
+          ) {
+            // Horizontal torso, head close to the floor, arms braced and legs extended.
+            // This is the key grounded-slam pose missing from the original game.
+            w.hipDrop = 70;
+            w.hipShiftX = -4;
+            w.torsoLean = 1.50;
+            w.headTilt = -0.04;
+            w.hipTwist = 0.18 * s;
+            w.torsoTwist = 0.18 * s;
+            w.fwdFootX = -16;
+            w.fwdFootY = 0;
+            w.fwdFootAngle = -0.08;
+            w.backFootX = -58;
+            w.backFootY = 0;
+            w.backFootAngle = -0.06;
+            w.fwdHandX = -10;
+            w.fwdHandY = -7;
+            w.backHandX = -40;
+            w.backHandY = -7;
+          }
+
+          // Map stance-relative forward/back limbs onto physical Left/Right limbs
+          const leftIsFwd = s === 1;
+          return {
+            hipDrop: w.hipDrop,
+            hipShiftX: w.hipShiftX,
+            torsoLean: w.torsoLean,
+            headTilt: w.headTilt,
+            hipTwist: w.hipTwist,
+            torsoTwist: w.torsoTwist,
+
+            leftFootX: leftIsFwd ? w.fwdFootX : w.backFootX,
+            leftFootY: leftIsFwd ? w.fwdFootY : w.backFootY,
+            leftFootAngle: leftIsFwd ? w.fwdFootAngle : w.backFootAngle,
+
+            rightFootX: leftIsFwd ? w.backFootX : w.fwdFootX,
+            rightFootY: leftIsFwd ? w.backFootY : w.fwdFootY,
+            rightFootAngle: leftIsFwd ? w.backFootAngle : w.fwdFootAngle,
+
+            leftHandX: leftIsFwd ? w.fwdHandX : w.backHandX,
+            leftHandY: leftIsFwd ? w.fwdHandY : w.backHandY,
+
+            rightHandX: leftIsFwd ? w.backHandX : w.fwdHandX,
+            rightHandY: leftIsFwd ? w.backHandY : w.fwdHandY
+          };
+        }
+
+        /**
+         * Solves all connected world-space joint coordinates with natural knee & elbow hinges.
+         */
+        solveSkeleton(p) {
+          const f = this.facing;
+          const pelvis = {
+            x: this.x + f * p.hipShiftX,
+            y: this.y + ANATOMY.baseHipHeight - p.hipDrop
+          };
+
+          const leanAngle = f * p.torsoLean;
+          const spineDir = { x: Math.sin(leanAngle), y: Math.cos(leanAngle) };
+          const chest = {
+            x: pelvis.x + spineDir.x * ANATOMY.spineLen,
+            y: pelvis.y + spineDir.y * ANATOMY.spineLen
+          };
+
+          const headAngle = leanAngle + f * p.headTilt;
+          const neckDir = { x: Math.sin(headAngle), y: Math.cos(headAngle) };
+          const neckTop = {
+            x: chest.x + neckDir.x * ANATOMY.neckLen,
+            y: chest.y + neckDir.y * ANATOMY.neckLen
+          };
+          const headCenter = {
+            x: neckTop.x + neckDir.x * (ANATOMY.headCenterOffset - ANATOMY.neckLen * 0.45),
+            y: neckTop.y + neckDir.y * (ANATOMY.headCenterOffset - ANATOMY.neckLen * 0.45)
+          };
+
+          const shoulderOffset = f * p.torsoTwist * ANATOMY.shoulderSpread;
+          const hipOffset = f * p.hipTwist * ANATOMY.hipSpread;
+
+          const leftShoulder = { x: chest.x + shoulderOffset, y: chest.y - 2 };
+          const rightShoulder = { x: chest.x - shoulderOffset, y: chest.y - 2 };
+
+          const leftHip = { x: pelvis.x + hipOffset, y: pelvis.y };
+          const rightHip = { x: pelvis.x - hipOffset, y: pelvis.y };
+
+          // Left & Right Leg IK (Anatomical knee bend: always perpendicular & upward toward chest)
+          const leftAnkleTarget = {
+            x: this.x + f * p.leftFootX,
+            y: this.y + ANATOMY.ankleRadius + p.leftFootY
+          };
+          const rightAnkleTarget = {
+            x: this.x + f * p.rightFootX,
+            y: this.y + ANATOMY.ankleRadius + p.rightFootY
+          };
+
+          const leftLegDx = leftAnkleTarget.x - leftHip.x;
+          const leftLegDy = leftAnkleTarget.y - leftHip.y;
+          const leftKneeHint = { x: -f * leftLegDy, y: f * leftLegDx };
+
+          const rightLegDx = rightAnkleTarget.x - rightHip.x;
+          const rightLegDy = rightAnkleTarget.y - rightHip.y;
+          const rightKneeHint = { x: -f * rightLegDy, y: f * rightLegDx };
+
+          const leftLegIK = solveTwoBoneIK(
+            leftHip,
+            leftAnkleTarget,
+            ANATOMY.thighLen,
+            ANATOMY.shinLen,
+            leftKneeHint
+          );
+          const rightLegIK = solveTwoBoneIK(
+            rightHip,
+            rightAnkleTarget,
+            ANATOMY.thighLen,
+            ANATOMY.shinLen,
+            rightKneeHint
+          );
+
+          const leftAnkle = leftLegIK.end;
+          const rightAnkle = rightLegIK.end;
+
+          const leftToe = {
+            x: leftAnkle.x + f * Math.cos(p.leftFootAngle) * ANATOMY.footLen,
+            y: Math.max(ANATOMY.toeRadius, leftAnkle.y + Math.sin(p.leftFootAngle) * ANATOMY.footLen)
+          };
+          const rightToe = {
+            x: rightAnkle.x + f * Math.cos(p.rightFootAngle) * ANATOMY.footLen,
+            y: Math.max(ANATOMY.toeRadius, rightAnkle.y + Math.sin(p.rightFootAngle) * ANATOMY.footLen)
+          };
+
+          // Left & Right Arm IK (Natural backward/downward elbow bend)
+          const leftHandTarget = {
+            x: chest.x + f * p.leftHandX,
+            y: chest.y + p.leftHandY
+          };
+          const rightHandTarget = {
+            x: chest.x + f * p.rightHandX,
+            y: chest.y + p.rightHandY
+          };
+
+          const leftLowSweep = clamp((-p.leftHandY - 14) / 24, 0, 1);
+          const rightLowSweep = clamp((-p.rightHandY - 14) / 24, 0, 1);
+
+          const leftElbowHint = {
+            x: -f * lerp(p.torsoTwist >= 0 ? 0.55 : 0.65, 0.88, leftLowSweep),
+            y: -lerp(0.80, 0.32, leftLowSweep)
+          };
+          const rightElbowHint = {
+            x: -f * lerp(p.torsoTwist < 0 ? 0.55 : 0.65, 0.88, rightLowSweep),
+            y: -lerp(0.80, 0.32, rightLowSweep)
+          };
+
+          const leftArmIK = solveTwoBoneIK(
+            leftShoulder,
+            leftHandTarget,
+            ANATOMY.upperArmLen,
+            ANATOMY.forearmLen,
+            leftElbowHint
+          );
+          const rightArmIK = solveTwoBoneIK(
+            rightShoulder,
+            rightHandTarget,
+            ANATOMY.upperArmLen,
+            ANATOMY.forearmLen,
+            rightElbowHint
+          );
+
+          return {
+            pelvis,
+            chest,
+            neckTop,
+            headCenter,
+            leftShoulder,
+            rightShoulder,
+            leftElbow: leftArmIK.joint,
+            rightElbow: rightArmIK.joint,
+            leftWrist: leftArmIK.end,
+            rightWrist: rightArmIK.end,
+            leftHip,
+            rightHip,
+            leftKnee: leftLegIK.joint,
+            rightKnee: rightLegIK.joint,
+            leftAnkle,
+            rightAnkle,
+            leftToe,
+            rightToe
+          };
+        }
+
+        updateTrails(dt) {
+          this.trails.length = 0;
+        }
+      }
+
+      // =========================================================================
+      // 7. CANVAS RENDERING PIPELINE (CLEAN CLASSIC SOLID-BLACK STICKMAN + DUMMY)
+      // =========================================================================
+      const canvas = document.getElementById("arena");
+      const ctx = canvas.getContext("2d");
+
+      let logicalWidth = window.innerWidth;
+      let logicalHeight = window.innerHeight;
+
+      function getArenaScale() {
+        return clamp(Math.min(logicalWidth / 900, logicalHeight / 620), 0.78, 1.32);
+      }
+
+      function resizeCanvas() {
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        logicalWidth = window.innerWidth;
+        logicalHeight = window.innerHeight;
+        canvas.width = Math.round(logicalWidth * dpr);
+        canvas.height = Math.round(logicalHeight * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+
+      function lerpPt(p1, p2, t) {
+        return {
+          x: p1.x + (p2.x - p1.x) * t,
+          y: p1.y + (p2.y - p1.y) * t
+        };
+      }
+
+      /**
+       * Draws a smooth, seamlessly rounded tapered limb capsule between two points
+       * with outward-sweeping endcaps so every joint is completely solid.
+       */
+      function drawCapsule(p1, p2, r1, r2) {
+        const dx = p2.x - p1.x;
+        const dy = p2.y - p1.y;
+        const dist = Math.hypot(dx, dy);
+
+        ctx.beginPath();
+        if (dist < 0.001) {
+          ctx.arc(p1.x, p1.y, Math.max(r1, r2), 0, Math.PI * 2);
+          ctx.fill();
+          return;
+        }
+
+        const angle = Math.atan2(dy, dx);
+        const perp = angle + Math.PI / 2;
+        const cosP = Math.cos(perp);
+        const sinP = Math.sin(perp);
+
+        ctx.moveTo(p1.x + cosP * r1, p1.y + sinP * r1);
+        ctx.lineTo(p2.x + cosP * r2, p2.y + sinP * r2);
+        ctx.arc(p2.x, p2.y, r2, perp, perp + Math.PI, true);
+        ctx.lineTo(p1.x - cosP * r1, p1.y - sinP * r1);
+        ctx.arc(p1.x, p1.y, r1, perp + Math.PI, perp + Math.PI * 2, true);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      /**
+       * Draws a crisp flat-edged band/cuff between two points with zero rounded joint endcaps.
+       */
+      function drawBand(p1, p2, r1, r2) {
+        const dx = p2.x - p1.x;
+        const dy = p2.y - p1.y;
+        const dist = Math.hypot(dx, dy);
+        if (dist < 0.001) return;
+
+        const angle = Math.atan2(dy, dx);
+        const perp = angle + Math.PI / 2;
+        const cosP = Math.cos(perp);
+        const sinP = Math.sin(perp);
+
+        ctx.beginPath();
+        ctx.moveTo(p1.x + cosP * r1, p1.y + sinP * r1);
+        ctx.lineTo(p2.x + cosP * r2, p2.y + sinP * r2);
+        ctx.lineTo(p2.x - cosP * r2, p2.y - sinP * r2);
+        ctx.lineTo(p1.x - cosP * r1, p1.y - sinP * r1);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      function drawSleeve(p1, p2, r1, r2) {
+        drawBand(p1, p2, r1, r2);
+      }
+
+      // Distinct MMA Champion Fight Kits for Player (Crimson/Gold) vs Rival (Cobalt/Silver)
+      const PLAYER_OUTFIT = {
+        fabricDark: "#0f131a",
+        fabricMain: "#181e29",
+        accentDark: "#991b1b",
+        accentMain: "#dc2626",
+        trimMain: "#f59e0b"
+      };
+
+      const RIVAL_OUTFIT = {
+        fabricDark: "#0f172a",
+        fabricMain: "#1e293b",
+        accentDark: "#1e40af",
+        accentMain: "#2563eb",
+        trimMain: "#e2e8f0"
+      };
+
+      /**
+       * Renders an articulated, outfitted MMA stickman fighter with ground shadow and hit ring.
+       */
+      function drawStickmanFighter(fighter, outfit, groundY, scale) {
+        const j = fighter.joints;
+        if (!j) return;
+
+        const toScreen = (pt) => ({
+          x: fighter.x + (pt.x - fighter.x) * scale,
+          y: groundY - pt.y * scale
+        });
+
+        // Ground Contact Shadow under the Fighter
+        const airFactor = clamp(1 - fighter.y / 220, 0.28, 1);
+        ctx.fillStyle = `rgba(15, 23, 42, ${0.26 * airFactor})`;
+        ctx.beginPath();
+        ctx.ellipse(
+          fighter.x,
+          groundY + 3,
+          44 * scale * airFactor,
+          6.5 * scale * airFactor,
+          0,
+          0,
+          Math.PI * 2
+        );
+        ctx.fill();
+
+        // Project Skeleton Joints into Screen Space
+        const pelvis = toScreen(j.pelvis);
+        const chest = toScreen(j.chest);
+        const neckTop = toScreen(j.neckTop);
+        const headCenter = toScreen(j.headCenter);
+
+        const leftShoulder = toScreen(j.leftShoulder);
+        const leftElbow = toScreen(j.leftElbow);
+        const leftWrist = toScreen(j.leftWrist);
+
+        const rightShoulder = toScreen(j.rightShoulder);
+        const rightElbow = toScreen(j.rightElbow);
+        const rightWrist = toScreen(j.rightWrist);
+
+        const leftHip = toScreen(j.leftHip);
+        const leftKnee = toScreen(j.leftKnee);
+        const leftAnkle = toScreen(j.leftAnkle);
+        const leftToe = toScreen(j.leftToe);
+
+        const rightHip = toScreen(j.rightHip);
+        const rightKnee = toScreen(j.rightKnee);
+        const rightAnkle = toScreen(j.rightAnkle);
+        const rightToe = toScreen(j.rightToe);
+
+        function drawLeg(hip, knee, ankle, toe) {
+          ctx.fillStyle = ANATOMY.color;
+          drawCapsule(hip, knee, ANATOMY.thighRadius * scale, ANATOMY.shinRadius * scale);
+          drawCapsule(knee, ankle, ANATOMY.shinRadius * scale, ANATOMY.ankleRadius * scale);
+          drawCapsule(ankle, toe, ANATOMY.ankleRadius * scale, ANATOMY.toeRadius * scale);
+
+          const shortStart = lerpPt(hip, knee, 0.08);
+          const shortEnd = lerpPt(hip, knee, 0.52);
+          ctx.fillStyle = outfit.fabricMain;
+          drawBand(
+            shortStart,
+            shortEnd,
+            ANATOMY.thighRadius * 1.16 * scale,
+            ANATOMY.thighRadius * 1.14 * scale
+          );
+
+          ctx.fillStyle = outfit.accentMain;
+          drawBand(
+            lerpPt(hip, knee, 0.10),
+            lerpPt(hip, knee, 0.50),
+            ANATOMY.thighRadius * 0.28 * scale,
+            ANATOMY.thighRadius * 0.26 * scale
+          );
+
+          ctx.fillStyle = outfit.trimMain;
+          drawBand(
+            lerpPt(hip, knee, 0.49),
+            shortEnd,
+            ANATOMY.thighRadius * 1.15 * scale,
+            ANATOMY.thighRadius * 1.14 * scale
+          );
+        }
+
+        function drawArm(shoulder, elbow, wrist) {
+          ctx.fillStyle = ANATOMY.color;
+          drawCapsule(shoulder, elbow, ANATOMY.upperArmRadius * scale, ANATOMY.forearmRadius * scale);
+          drawCapsule(elbow, wrist, ANATOMY.forearmRadius * scale, ANATOMY.fistRadius * scale);
+
+          const dx = wrist.x - elbow.x;
+          const dy = wrist.y - elbow.y;
+          const len = Math.hypot(dx, dy) || 1;
+          const ux = dx / len;
+          const uy = dy / len;
+
+          const strapStart = { x: wrist.x - ux * 5.2 * scale, y: wrist.y - uy * 5.2 * scale };
+          const strapEnd = { x: wrist.x - ux * 2.2 * scale, y: wrist.y - uy * 2.2 * scale };
+          ctx.fillStyle = outfit.fabricDark;
+          drawBand(
+            strapStart,
+            strapEnd,
+            ANATOMY.forearmRadius * 1.16 * scale,
+            ANATOMY.forearmRadius * 1.16 * scale
+          );
+
+          const trimStart = { x: wrist.x - ux * 4.2 * scale, y: wrist.y - uy * 4.2 * scale };
+          const trimEnd = { x: wrist.x - ux * 3.2 * scale, y: wrist.y - uy * 3.2 * scale };
+          ctx.fillStyle = outfit.trimMain;
+          drawBand(
+            trimStart,
+            trimEnd,
+            ANATOMY.forearmRadius * 1.18 * scale,
+            ANATOMY.forearmRadius * 1.18 * scale
+          );
+
+          const gloveCuff = { x: wrist.x - ux * 2.2 * scale, y: wrist.y - uy * 2.2 * scale };
+          const gloveFront = { x: wrist.x + ux * 4.0 * scale, y: wrist.y + uy * 4.0 * scale };
+          ctx.fillStyle = outfit.accentMain;
+          drawBand(
+            gloveCuff,
+            gloveFront,
+            ANATOMY.forearmRadius * 1.16 * scale,
+            ANATOMY.fistRadius * 1.12 * scale
+          );
+        }
+
+        function drawRashguard() {
+          const rashBot = lerpPt(pelvis, chest, 0.14);
+          const rashTop = lerpPt(pelvis, chest, 0.90);
+
+          ctx.fillStyle = outfit.fabricMain;
+          drawSleeve(
+            rashBot,
+            rashTop,
+            ANATOMY.pelvisRadius * 1.14 * scale,
+            ANATOMY.chestRadius * 1.12 * scale
+          );
+
+          const ribOffset = fighter.facing * 4.2 * scale;
+          ctx.fillStyle = outfit.accentMain;
+          drawBand(
+            { x: rashBot.x - ribOffset, y: rashBot.y },
+            { x: rashTop.x - ribOffset * 1.15, y: rashTop.y },
+            1.7 * scale,
+            2.1 * scale
+          );
+
+          const emblemBot = lerpPt(pelvis, chest, 0.62);
+          const emblemTop = lerpPt(pelvis, chest, 0.76);
+          ctx.fillStyle = outfit.trimMain;
+          drawBand(
+            { x: emblemBot.x + fighter.facing * 4.8 * scale, y: emblemBot.y },
+            { x: emblemTop.x + fighter.facing * 5.2 * scale, y: emblemTop.y },
+            1.6 * scale,
+            1.6 * scale
+          );
+        }
+
+        function drawHeadWithBand() {
+          const headR = ANATOMY.headRadius * scale;
+          const hdx = headCenter.x - neckTop.x;
+          const hdy = headCenter.y - neckTop.y;
+          const hlen = Math.hypot(hdx, hdy) || 1;
+          const upX = hdx / hlen;
+          const upY = hdy / hlen;
+          const fwdX = -upY * fighter.facing;
+          const fwdY = upX * fighter.facing;
+
+          const bandCenter = {
+            x: headCenter.x + upX * headR * 0.34,
+            y: headCenter.y + upY * headR * 0.34
+          };
+
+          const knotPos = {
+            x: bandCenter.x - fwdX * headR * 0.92,
+            y: bandCenter.y - fwdY * headR * 0.92
+          };
+          const flowSpeed = clamp(Math.abs(fighter.vx) / 220, 0, 1);
+          const wave1 = Math.sin(fighter.idleTime * 8.0) * (3.5 + flowSpeed * 5.5) * scale;
+          const wave2 = Math.cos(fighter.idleTime * 7.2 + 1.1) * (4.0 + flowSpeed * 6.0) * scale;
+          const dragX = -fighter.facing * (20 + flowSpeed * 13) * scale;
+          const dragY = (9 - flowSpeed * 3) * scale;
+
+          ctx.save();
+          ctx.lineCap = "round";
+
+          ctx.strokeStyle = outfit.accentDark;
+          ctx.lineWidth = 3.2 * scale;
+          ctx.beginPath();
+          ctx.moveTo(knotPos.x, knotPos.y);
+          ctx.quadraticCurveTo(
+            knotPos.x + dragX * 0.55,
+            knotPos.y + dragY * 0.45 + wave2,
+            knotPos.x + dragX * 1.05,
+            knotPos.y + dragY * 1.15 - wave2 * 0.7
+          );
+          ctx.stroke();
+
+          ctx.strokeStyle = outfit.accentMain;
+          ctx.lineWidth = 3.6 * scale;
+          ctx.beginPath();
+          ctx.moveTo(knotPos.x, knotPos.y);
+          ctx.quadraticCurveTo(
+            knotPos.x + dragX * 0.5,
+            knotPos.y + dragY * 0.35 + wave1,
+            knotPos.x + dragX,
+            knotPos.y + dragY * 0.9 - wave1 * 0.65
+          );
+          ctx.stroke();
+          ctx.restore();
+
+          ctx.fillStyle = ANATOMY.color;
+          ctx.beginPath();
+          ctx.arc(headCenter.x, headCenter.y, headR, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.save();
+          ctx.beginPath();
+          ctx.arc(headCenter.x, headCenter.y, headR, 0, Math.PI * 2);
+          ctx.clip();
+
+          ctx.strokeStyle = outfit.accentMain;
+          ctx.lineWidth = 4.6 * scale;
+          ctx.beginPath();
+          ctx.moveTo(bandCenter.x - fwdX * headR * 1.3, bandCenter.y - fwdY * headR * 1.3);
+          ctx.lineTo(bandCenter.x + fwdX * headR * 1.3, bandCenter.y + fwdY * headR * 1.3);
+          ctx.stroke();
+
+          ctx.strokeStyle = outfit.trimMain;
+          ctx.lineWidth = 1.4 * scale;
+          ctx.beginPath();
+          ctx.moveTo(
+            bandCenter.x - fwdX * headR * 1.3 - upX * 2.2 * scale,
+            bandCenter.y - fwdY * headR * 1.3 - upY * 2.2 * scale
+          );
+          ctx.lineTo(
+            bandCenter.x + fwdX * headR * 1.3 - upX * 2.2 * scale,
+            bandCenter.y + fwdY * headR * 1.3 - upY * 2.2 * scale
+          );
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        // Back limbs -> Torso/Rashguard/Shorts/Head -> Front limbs
+        const leftForward = fighter.stance === 1;
+        if (leftForward) {
+          drawLeg(rightHip, rightKnee, rightAnkle, rightToe);
+          drawArm(rightShoulder, rightElbow, rightWrist);
+        } else {
+          drawLeg(leftHip, leftKnee, leftAnkle, leftToe);
+          drawArm(leftShoulder, leftElbow, leftWrist);
+        }
+
+        ctx.fillStyle = ANATOMY.color;
+        drawCapsule(pelvis, chest, ANATOMY.pelvisRadius * scale, ANATOMY.chestRadius * scale);
+        drawCapsule(chest, neckTop, ANATOMY.chestRadius * 0.72 * scale, ANATOMY.neckRadius * scale);
+
+        drawRashguard();
+
+        ctx.fillStyle = outfit.fabricMain;
+        drawBand(
+          lerpPt(pelvis, chest, 0.14),
+          lerpPt(pelvis, chest, -0.06),
+          ANATOMY.pelvisRadius * 1.22 * scale,
+          ANATOMY.pelvisRadius * 1.24 * scale
+        );
+
+        const bandTop = lerpPt(pelvis, chest, 0.18);
+        const bandBot = lerpPt(pelvis, chest, 0.10);
+        ctx.fillStyle = outfit.accentMain;
+        drawBand(
+          bandTop,
+          bandBot,
+          ANATOMY.pelvisRadius * 1.26 * scale,
+          ANATOMY.pelvisRadius * 1.26 * scale
+        );
+
+        const buckleCenter = lerpPt(bandBot, bandTop, 0.5);
+        ctx.fillStyle = outfit.trimMain;
+        drawBand(
+          { x: buckleCenter.x + fighter.facing * 4.5 * scale, y: buckleCenter.y - 2.2 * scale },
+          { x: buckleCenter.x + fighter.facing * 4.5 * scale, y: buckleCenter.y + 2.2 * scale },
+          3.4 * scale,
+          3.4 * scale
+        );
+
+        drawHeadWithBand();
+
+        if (leftForward) {
+          drawLeg(leftHip, leftKnee, leftAnkle, leftToe);
+          drawArm(leftShoulder, leftElbow, leftWrist);
+        } else {
+          drawLeg(rightHip, rightKnee, rightAnkle, rightToe);
+          drawArm(rightShoulder, rightElbow, rightWrist);
+        }
+
+        // Blue impact ring confirms a successful block without using hitstun.
+        if (fighter.blockTimer > 0.01) {
+          ctx.save();
+          const blockAlpha = clamp(fighter.blockTimer / 0.18, 0, 1) * 0.75;
+          ctx.strokeStyle = `rgba(14, 165, 233, ${blockAlpha})`;
+          ctx.lineWidth = 3 * scale;
+          ctx.beginPath();
+          ctx.arc(chest.x, chest.y, 28 * scale, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        // Subtle hit impact flash ring around the struck fighter
+        if (fighter.hitFlash > 0.05) {
+          ctx.save();
+          ctx.strokeStyle = `rgba(239, 68, 68, ${fighter.hitFlash * 0.65})`;
+          ctx.lineWidth = 2.5 * scale;
+          ctx.beginPath();
+          ctx.arc(chest.x, chest.y, (32 + (1 - fighter.hitFlash) * 18) * scale, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+        }
+      }
+
+      /**
+       * Renders impact spark bursts across the arena.
+       */
+      function drawArenaSparks(effects, scale) {
+        if (!effects) return;
+        for (const sp of effects.sparks) {
+          const p = sp.age / sp.life;
+          const alpha = 1 - p;
+          ctx.save();
+          ctx.strokeStyle =
+            sp.colorMode === "block"
+              ? `rgba(14, 165, 233, ${alpha})`
+              : sp.colorMode === "cobalt"
+                ? `rgba(37, 99, 235, ${alpha})`
+                : sp.heavy
+                  ? `rgba(220, 38, 38, ${alpha})`
+                  : `rgba(245, 158, 11, ${alpha})`;
+          ctx.lineWidth = (sp.heavy ? 3.2 : 2.2) * scale;
+          ctx.lineCap = "round";
+
+          for (const r of sp.rays) {
+            const inner = (4 + p * 12) * scale;
+            const outer = (4 + p * (12 + r.len)) * scale;
+            ctx.beginPath();
+            ctx.moveTo(sp.x + r.cos * inner, sp.y + r.sin * inner);
+            ctx.lineTo(sp.x + r.cos * outer, sp.y + r.sin * outer);
+            ctx.stroke();
+          }
+
+          ctx.strokeStyle = `rgba(255, 255, 255, ${alpha * 0.85})`;
+          ctx.lineWidth = 2 * scale;
+          ctx.beginPath();
+          ctx.arc(sp.x, sp.y, (6 + p * 22) * scale, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+        }
+      }
+
+      /**
+       * Renders the stage background, flat ground line, both stickman fighters, and hit sparks.
+       */
+      function renderScene(player, opponent, effects) {
+        const shakeY =
+          effects && effects.slamShake > 0
+            ? Math.sin(effects.slamShake * Math.PI * 6) * 4.5 * effects.slamShake
+            : 0;
+        const groundY = Math.round(logicalHeight * 0.77 + shakeY);
+        const scale = getArenaScale();
+
+        // 1. Clean Slate-Grey Arena Backdrop & Shaded Mat Floor
+        const bgGrad = ctx.createLinearGradient(0, 0, 0, groundY);
+        bgGrad.addColorStop(0, "#cfd7e2");
+        bgGrad.addColorStop(1, "#dfe5ee");
+        ctx.fillStyle = bgGrad;
+        ctx.fillRect(0, 0, logicalWidth, groundY);
+
+        const floorGrad = ctx.createLinearGradient(0, groundY, 0, logicalHeight);
+        floorGrad.addColorStop(0, "#b8c2cf");
+        floorGrad.addColorStop(1, "#a4b0bf");
+        ctx.fillStyle = floorGrad;
+        ctx.fillRect(0, groundY, logicalWidth, logicalHeight - groundY);
+
+        // Crisp flat ground line
+        ctx.strokeStyle = "#475569";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(0, groundY);
+        ctx.lineTo(logicalWidth, groundY);
+        ctx.stroke();
+
+        // 2. Render Both Articulated MMA Stickman Fighters
+        if (opponent) {
+          drawStickmanFighter(opponent, RIVAL_OUTFIT, groundY, scale);
+        }
+        if (player) {
+          drawStickmanFighter(player, PLAYER_OUTFIT, groundY, scale);
+        }
+
+        // 3. Render Impact Sparks & Combo Callout
+        drawArenaSparks(effects, scale);
+
+        if (player && opponent && player.comboCount > 1 && player.comboTimer > 0 && opponent.joints) {
+          const alpha = clamp(player.comboTimer * 2, 0, 1);
+          const oppHeadY = groundY - opponent.joints.headCenter.y * scale;
+          ctx.save();
+          ctx.fillStyle = `rgba(220, 38, 38, ${alpha})`;
+          ctx.font = `800 ${Math.round(14 * scale)}px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif`;
+          ctx.textAlign = "center";
+          ctx.fillText(
+            `${player.comboCount} HIT COMBO`,
+            opponent.x,
+            oppHeadY - 34 * scale
+          );
+          ctx.restore();
+        }
+      }
+
+      // =========================================================================
+      // 8. HUD UPDATER, INPUT HANDLERS & MAIN LOOP
+      // =========================================================================
+      const moveNameEl = document.getElementById("move-name");
+      const movePhaseEl = document.getElementById("move-phase");
+      const statusDotEl = document.getElementById("status-dot");
+      const youHpBarEl = document.getElementById("you-hp-bar");
+      const rivalHpBarEl = document.getElementById("rival-hp-bar");
+      const youHpTextEl = document.getElementById("you-hp-text");
+      const rivalHpTextEl = document.getElementById("rival-hp-text");
+      const youWinsEl = document.getElementById("you-wins");
+      const rivalWinsEl = document.getElementById("rival-wins");
+      const roundBannerEl = document.getElementById("round-banner");
+      const roundKoTitleEl = document.getElementById("round-ko-title");
+      const roundKoSubEl = document.getElementById("round-ko-sub");
+      const matchRoundTextEl = document.getElementById("match-round-text");
+      const finalScreenEl = document.getElementById("final-screen");
+      const finalResultTitleEl = document.getElementById("final-result-title");
+      const finalScoreEl = document.getElementById("final-score");
+      const homeScreenEl = document.getElementById("home-screen");
+      const playButtonEl = document.getElementById("play-button");
+      const gameContainerEl = document.getElementById("game-container");
+
+      let gameStarted = false;
+      let youWins = 0;
+      let rivalWins = 0;
+      let roundOverTimer = 0;
+      let finalScreenTimer = 0;
+
+      function updateHUD(player, opponent) {
+        const meta = MOVE_CATALOG[player.currentMove] || MOVE_CATALOG.ready;
+        const isStepMove = player.currentMove === "moving" && player.isStepping;
+        const useAlt = player.useOtherLimb || isStepMove;
+        const guarded = player.blockType === "high" || player.blockType === "low";
+        const displayLabel = guarded
+          ? (player.blockType === "low" ? "Low Guard" : "High Guard")
+          : (useAlt && meta.altLabel ? meta.altLabel : meta.label);
+        const limbTag =
+          player.isActiveStrike() && player.lastLimbSide
+            ? ` (${player.lastLimbSide === "left" ? "Left" : "Right"})`
+            : "";
+
+        moveNameEl.textContent = displayLabel + limbTag;
+
+        statusDotEl.className = "status-dot";
+        if (meta.category === "strike") {
+          statusDotEl.classList.add("active-strike");
+        } else if (guarded || meta.category === "defense") {
+          statusDotEl.classList.add("active-defense");
+        }
+
+        const stanceText =
+          player.stance === 1
+            ? "Orthodox Stance (Left Forward)"
+            : "Southpaw Stance (Right Forward)";
+        const subText = guarded
+          ? (player.blockType === "low"
+              ? "Crouching defense · Body and leg protection"
+              : "Automatic standing defense · Head and upper-body protection")
+          : (useAlt && meta.altSub ? meta.altSub : meta.sub);
+        const comboText =
+          player && player.comboCount > 0 ? ` • ${player.comboCount} Hit` : "";
+
+        movePhaseEl.textContent = `${stanceText} • ${subText}${comboText}`;
+
+        if (youHpBarEl && rivalHpBarEl) {
+          youHpBarEl.style.width = `${clamp(player.hp, 0, 100)}%`;
+          rivalHpBarEl.style.width = `${clamp(opponent.hp, 0, 100)}%`;
+          youHpTextEl.textContent = `${Math.ceil(player.hp)}`;
+          rivalHpTextEl.textContent = `${Math.ceil(opponent.hp)}`;
+          youWinsEl.textContent = `${youWins}`;
+          rivalWinsEl.textContent = `${rivalWins}`;
+        }
+        if (matchRoundTextEl) {
+          const roundNumber = Math.min(youWins + rivalWins + 1, 3);
+          matchRoundTextEl.textContent = `BEST OF 3 · ROUND ${roundNumber}`;
+        }
+      }
+
+      const heldKeys = new Set();
+      const BLOCKED_KEYS = new Set([
+        "ArrowUp",
+        "ArrowDown",
+        "ArrowLeft",
+        "ArrowRight",
+        "Space"
+      ]);
+
+      const effects = new ArenaEffects();
+      const player = new StickmanFighter(logicalWidth * 0.34, { isAI: false, facing: 1 });
+      const opponent = new StickmanFighter(logicalWidth * 0.66, { isAI: true, facing: -1 });
+
+      function resetSparringRound() {
+        roundOverTimer = 0;
+        if (roundBannerEl) {
+          roundBannerEl.classList.remove("visible", "rival-win");
+        }
+        effects.reset();
+        player.reset(logicalWidth * 0.34, 1);
+        opponent.reset(logicalWidth * 0.66, -1);
+
+        // Build their neutral skeletons immediately so the arena can be drawn
+        // behind the home screen without advancing either fighter or the AI.
+        for (const fighter of [player, opponent]) {
+          fighter.currentPose = { ...fighter.computeTargetPose() };
+          fighter.joints = fighter.solveSkeleton(fighter.currentPose);
+        }
+      }
+
+      function startGame() {
+        if (gameStarted) return;
+        heldKeys.clear();
+        youWins = 0;
+        rivalWins = 0;
+        finalScreenTimer = 0;
+        if (finalScreenEl) finalScreenEl.classList.remove("visible", "rival-win");
+        resetSparringRound();
+        gameStarted = true;
+        if (homeScreenEl) homeScreenEl.classList.add("hidden");
+        if (gameContainerEl) gameContainerEl.classList.remove("menu-active");
+        updateHUD(player, opponent);
+      }
+
+      function showFinalScreen(playerWon) {
+        gameStarted = false;
+        heldKeys.clear();
+        finalScreenTimer = 4.5;
+        if (finalResultTitleEl) finalResultTitleEl.textContent = playerWon ? "YOU WIN" : "RIVAL WINS";
+        if (finalScoreEl) finalScoreEl.textContent = `${youWins} — ${rivalWins}`;
+        if (finalScreenEl) {
+          finalScreenEl.classList.toggle("rival-win", !playerWon);
+          finalScreenEl.classList.add("visible");
+        }
+      }
+
+      function returnToHomeScreen() {
+        finalScreenTimer = 0;
+        gameStarted = false;
+        heldKeys.clear();
+        youWins = 0;
+        rivalWins = 0;
+        if (finalScreenEl) finalScreenEl.classList.remove("visible", "rival-win");
+        if (homeScreenEl) homeScreenEl.classList.remove("hidden");
+        if (gameContainerEl) gameContainerEl.classList.add("menu-active");
+        resetSparringRound();
+        updateHUD(player, opponent);
+      }
+
+      if (playButtonEl) {
+        playButtonEl.addEventListener("click", startGame);
+      }
+
+      window.addEventListener(
+        "keydown",
+        (e) => {
+          if (BLOCKED_KEYS.has(e.code)) {
+            e.preventDefault();
+          }
+          if (e.repeat) return;
+
+          if (!gameStarted) {
+            if (e.code === "Enter" || e.code === "Space") startGame();
+            return;
+          }
+
+          heldKeys.add(e.code);
+
+          if (e.code === "KeyA" || e.code === "KeyD") {
+            player.handleMoveKeyDown(e.code);
+          } else if (e.code === "KeyW") {
+            player.requestJump();
+          } else if (e.code === "KeyR") {
+            youWins = 0;
+            rivalWins = 0;
+            finalScreenTimer = 0;
+            resetSparringRound();
+          } else {
+            player.handleAttackKey(e.code, heldKeys);
+          }
+        },
+        { passive: false }
+      );
+
+      window.addEventListener("keyup", (e) => {
+        heldKeys.delete(e.code);
+      });
+
+      window.addEventListener("blur", () => {
+        heldKeys.clear();
+      });
+
+      window.addEventListener("resize", () => {
+        resizeCanvas();
+      });
+
+      // Touch & Click support for the quick-move strip buttons
+      const quickMovesStrip = document.getElementById("quick-moves");
+      if (quickMovesStrip) {
+        quickMovesStrip.addEventListener("click", (e) => {
+          const btn = e.target.closest(".move-btn");
+          if (!btn) return;
+          const move = btn.getAttribute("data-move");
+          if (move && gameStarted) {
+            player.triggerMove(move);
+          }
+        });
+      }
+
+      // Main Delta-Time Animation Loop
+      let lastTime = performance.now();
+
+      function frame(now) {
+        const dt = clamp((now - lastTime) / 1000, 0.001, 0.05);
+        lastTime = now;
+
+        if (gameStarted) {
+          const input = {
+            left: heldKeys.has("KeyA"),
+            right: heldKeys.has("KeyD"),
+            crouch: heldKeys.has("KeyS")
+          };
+
+          player.update(dt, input, logicalWidth, opponent, effects);
+          opponent.update(dt, null, logicalWidth, player, effects);
+          effects.update(dt);
+
+          // Best-of-three match: the first fighter to win two rounds takes the match.
+          if ((player.hp <= 0 || opponent.hp <= 0) && roundOverTimer === 0) {
+            const playerWonRound = opponent.hp <= 0;
+            if (playerWonRound) youWins += 1;
+            else rivalWins += 1;
+
+            if (youWins >= 2 || rivalWins >= 2) {
+              showFinalScreen(youWins >= 2);
+            } else {
+              roundOverTimer = 1.85;
+              const roundNumber = youWins + rivalWins;
+              if (roundKoTitleEl) roundKoTitleEl.textContent = "ROUND OVER";
+              if (roundKoSubEl) {
+                roundKoSubEl.textContent = playerWonRound
+                  ? `YOU WIN ROUND ${roundNumber} · SCORE ${youWins}–${rivalWins}`
+                  : `RIVAL WINS ROUND ${roundNumber} · SCORE ${youWins}–${rivalWins}`;
+              }
+              if (roundBannerEl) {
+                roundBannerEl.classList.toggle("rival-win", !playerWonRound);
+                roundBannerEl.classList.add("visible");
+              }
+              updateHUD(player, opponent);
+            }
+          } else if (roundOverTimer > 0) {
+            roundOverTimer = Math.max(0, roundOverTimer - dt);
+            if (roundOverTimer === 0) {
+              resetSparringRound();
+              updateHUD(player, opponent);
+            }
+          }
+        }
+
+        if (finalScreenTimer > 0) {
+          finalScreenTimer = Math.max(0, finalScreenTimer - dt);
+          if (finalScreenTimer === 0) returnToHomeScreen();
+        }
+
+        renderScene(player, opponent, effects);
+        if (gameStarted) updateHUD(player, opponent);
+
+        requestAnimationFrame(frame);
+      }
+
+      window.onload = function () {
+        resizeCanvas();
+        if (gameContainerEl) gameContainerEl.classList.add("menu-active");
+        if (finalScreenEl) finalScreenEl.classList.remove("visible", "rival-win");
+        resetSparringRound();
+        updateHUD(player, opponent);
+        requestAnimationFrame(frame);
+      };
+    })();
+  </script>
+</body>
+</html>
