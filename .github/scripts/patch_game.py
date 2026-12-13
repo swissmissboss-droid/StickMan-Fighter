@@ -18,22 +18,19 @@ def main() -> None:
     target = Path(sys.argv[1])
     html = target.read_text(encoding="utf-8")
 
-    # Temporary build diagnostic: locate the existing combo/damage bonus logic.
-    import re
-    for term in ("combo", "streak", "damageBonus", "damageMult", "hitChain"):
-        matches = list(re.finditer(term, html, re.IGNORECASE))
-        print(f"DIAGNOSTIC {term}: {len(matches)} matches")
-        for match in matches[:12]:
-            start = max(0, match.start() - 180)
-            end = min(len(html), match.end() + 260)
-            print("DIAGNOSTIC CONTEXT:", re.sub(r"\\s+", " ", html[start:end]))
-
     html = replace_once(
         html,
         '          this.isAI = Boolean(options.isAI);',
         '          this.fighterClass = options.fighterClass || "balanced";\n'
         '          this.isAI = Boolean(options.isAI);',
         "fighter-class default",
+    )
+
+    html = replace_once(
+        html,
+        '            punch: isAltLimb ? 6 : 4,',
+        '            punch: 4,',
+        "remove alternating-hand combo punch damage bonus",
     )
 
     html = replace_once(
