@@ -1029,6 +1029,7 @@
           this.isAI = Boolean(options.isAI);
           this.defaultFacing = options.facing || 1;
           this.reset(xPos, this.defaultFacing);
+          this.stamina=100;
         }
 
         reset(xPos, facing = this.defaultFacing) {
@@ -1085,6 +1086,7 @@
           this.lastMoveKey = null;
           this.lastMoveKeyTime = 0;
           this.idleTime = Math.random() * 4;
+          this.stamina=100;
 
           // AI Sparring Brain State
           this.aiState = {
@@ -1250,7 +1252,7 @@
 
         update(dt, rawInput, arenaWidth, opponent, effects) {
           this.idleTime += dt;
-
+          this.stamina+=(this.stamina<=100) ? 2 : 0;
           // Decay hit flash & combo counter
           if (this.hitFlash > 0) {
             this.hitFlash = Math.max(0, this.hitFlash - dt * 6.0);
@@ -1353,7 +1355,7 @@
             this.isStepping = false;
           }
 
-          const baseSpeed = this.isCrouching ? 185 : this.isStepping ? 470 : 320;
+          const baseSpeed = (this.isCrouching ? 185 : this.isStepping ? 470 : 320)*(this.stamina/100);
           let targetVx = moveDir * baseSpeed;
 
           // Add forward step-in lunge during strikes and throws
@@ -1371,6 +1373,7 @@
 
           if (this.isStepping && this.grounded && Math.abs(this.vx) > 25) {
             this.stepPhase += (Math.abs(this.vx) / 68) * dt * Math.PI;
+            this.stamina-=(this.stamina>0) ? 4 : 0;
           }
 
           // Keep fighters within stage bounds & prevent walking straight through each other
@@ -1910,6 +1913,7 @@
          */
         triggerMove(moveName, force = false) {
           // On-screen move buttons also count as a deliberate get-up input.
+          this.stamina-=(this.stamina>0) ? 4 : 0;
           if (this.requestGetUp()) return;
           // Attacks cannot interrupt hitstun, a grounded knockdown, or get-up recovery.
           if (
